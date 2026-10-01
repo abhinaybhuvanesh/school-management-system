@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import authRoutes from "./modules/auth/auth.routes.js";
+import studentRoutes from "./modules/students/student.routes.js";
 const app = express();
 
 app.use(cors());
@@ -13,4 +14,5 @@ app.get("/api/v1/health", (_req, res) => {
   });
 });
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/students", studentRoutes);
 export default app;
