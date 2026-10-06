@@ -1,7 +1,11 @@
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getFees } from '../features/fees/feeService'
 
 export default function SchoolFeesPage() {
+  const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+
   const {
     data: fees = [],
     isLoading,
@@ -10,6 +14,48 @@ export default function SchoolFeesPage() {
     queryKey: ['fees'],
     queryFn: getFees,
   })
+
+  const summary = useMemo(() => {
+    const totalAmount = fees.reduce(
+      (total, fee) => total + Number(fee.amount),
+      0,
+    )
+
+    const paidAmount = fees
+      .filter((fee) => fee.status.toUpperCase() === 'PAID')
+      .reduce((total, fee) => total + Number(fee.amount), 0)
+
+    const pendingAmount = fees
+      .filter((fee) => fee.status.toUpperCase() === 'PENDING')
+      .reduce((total, fee) => total + Number(fee.amount), 0)
+
+    return {
+      totalAmount,
+      paidAmount,
+      pendingAmount,
+      records: fees.length,
+    }
+  }, [fees])
+
+  const filteredFees = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase()
+
+    return fees.filter((fee) => {
+      const studentName =
+        `${fee.student.firstName} ${fee.student.lastName ?? ''}`.toLowerCase()
+
+      const matchesSearch =
+        !search ||
+        studentName.includes(search) ||
+        fee.student.admissionNumber.toLowerCase().includes(search)
+
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        fee.status.toUpperCase() === statusFilter
+
+      return matchesSearch && matchesStatus
+    })
+  }, [fees, searchTerm, statusFilter])
 
   return (
     <div className="p-6 sm:p-8">
@@ -28,11 +74,63 @@ export default function SchoolFeesPage() {
         </p>
       </div>
 
+      {!isLoading && !isError && (
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="border border-slate-200 bg-white p-5">
+            <p className="text-sm text-slate-500">Total Fees</p>
+            <p className="mt-2 text-xl font-semibold text-slate-900">
+              ₹{summary.totalAmount.toLocaleString('en-IN')}
+            </p>
+          </div>
+
+          <div className="border border-slate-200 bg-white p-5">
+            <p className="text-sm text-slate-500">Paid</p>
+            <p className="mt-2 text-xl font-semibold text-slate-900">
+              ₹{summary.paidAmount.toLocaleString('en-IN')}
+            </p>
+          </div>
+
+          <div className="border border-slate-200 bg-white p-5">
+            <p className="text-sm text-slate-500">Pending</p>
+            <p className="mt-2 text-xl font-semibold text-slate-900">
+              ₹{summary.pendingAmount.toLocaleString('en-IN')}
+            </p>
+          </div>
+
+          <div className="border border-slate-200 bg-white p-5">
+            <p className="text-sm text-slate-500">Fee Records</p>
+            <p className="mt-2 text-xl font-semibold text-slate-900">
+              {summary.records}
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 px-6 py-4">
+        <div className="flex flex-col gap-4 border-b border-slate-200 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
           <h2 className="text-base font-semibold text-slate-900">
             Fee Records
           </h2>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search student or admission no."
+              className="w-full border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-600 sm:w-72"
+            />
+
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-teal-600"
+            >
+              <option value="ALL">All statuses</option>
+              <option value="PENDING">Pending</option>
+              <option value="PAID">Paid</option>
+            </select>
+          </div>
         </div>
 
         {isLoading && (
@@ -47,23 +145,35 @@ export default function SchoolFeesPage() {
           </div>
         )}
 
-        {!isLoading && !isError && fees.length === 0 && (
+        {!isLoading && !isError && filteredFees.length === 0 && (
           <div className="px-6 py-10 text-center text-sm text-slate-500">
-            No fee records found.
+            No fee records match your search or filter.
           </div>
         )}
 
-        {!isLoading && !isError && fees.length > 0 && (
+        {!isLoading && !isError && filteredFees.length > 0 && (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200">
               <thead className="bg-slate-50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Student ID
+                    Student
                   </th>
 
                   <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Category ID
+                    Admission No.
+                  </th>
+
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Class
+                  </th>
+
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Fee Category
+                  </th>
+
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Academic Year
                   </th>
 
                   <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -73,34 +183,38 @@ export default function SchoolFeesPage() {
                   <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Status
                   </th>
-
-                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Created
-                  </th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-slate-200 bg-white">
-                {fees.map((fee) => (
+                {filteredFees.map((fee) => (
                   <tr key={fee.id}>
-                    <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-700">
-                      {fee.studentId}
-                    </td>
-
-                    <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-700">
-                      {fee.categoryId}
-                    </td>
-
                     <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-slate-900">
-                      ₹{fee.amount.toLocaleString('en-IN')}
+                      {fee.student.firstName} {fee.student.lastName ?? ''}
                     </td>
 
                     <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-700">
-                      {fee.status}
+                      {fee.student.admissionNumber}
                     </td>
 
-                    <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-500">
-                      {new Date(fee.createdAt).toLocaleDateString('en-IN')}
+                    <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-700">
+                      {fee.student.className}-{fee.student.section}
+                    </td>
+
+                    <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-700">
+                      {fee.category.name}
+                    </td>
+
+                    <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-700">
+                      {fee.academicYear.name}
+                    </td>
+
+                    <td className="whitespace-nowrap px-6 py-4 text-sm font-semibold text-slate-900">
+                      ₹{Number(fee.amount).toLocaleString('en-IN')}
+                    </td>
+
+                    <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-slate-700">
+                      {fee.status}
                     </td>
                   </tr>
                 ))}
