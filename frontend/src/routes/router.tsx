@@ -10,15 +10,25 @@ import BranchesPage from '../pages/BranchesPage'
 import UsersRolesPage from '../pages/UsersRolesPage'
 import ReportsPage from '../pages/ReportsPage'
 import SettingsPage from '../pages/SettingsPage'
+import SchoolDashboardLayout from '../layouts/SchoolDashboardLayout'
+import SchoolDashboardPage from '../pages/SchoolDashboardPage'
+import SchoolFeesPage from '../pages/SchoolFeesPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/login" replace /> },
+
+  // Saanvika platform login
   { path: '/login', element: <SaanvikaLoginPage /> },
+
+  // School login
   { path: '/college/login', element: <CollegeLoginPlaceholder /> },
+
+  // Legal
   { path: '/privacy', element: <PrivacyPolicyPage /> },
   { path: '/terms', element: <TermsPage /> },
+
+  // Saanvika Admin
   { path: '/users', element: <UsersRolesPage /> },
-  
 
   {
     element: <ProtectedRoute />,
@@ -28,6 +38,21 @@ export const router = createBrowserRouter([
       { path: '/branches', element: <BranchesPage /> },
       { path: '/reports', element: <ReportsPage /> },
       { path: '/settings', element: <SettingsPage /> },
+
+      // School Management
+      {
+        element: <SchoolDashboardLayout />,
+        children: [
+          {
+            path: '/school/dashboard',
+            element: <SchoolDashboardPage />,
+          },
+          {
+            path: '/school/fees',
+            element: <SchoolFeesPage />,
+          },
+        ],
+      },
     ],
   },
 
