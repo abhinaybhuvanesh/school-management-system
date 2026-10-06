@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { getFees } from '../features/fees/feeService'
 
 export default function SchoolFeesPage() {
+  const navigate = useNavigate()
+
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
 
@@ -188,7 +191,15 @@ export default function SchoolFeesPage() {
 
               <tbody className="divide-y divide-slate-200 bg-white">
                 {filteredFees.map((fee) => (
-                  <tr key={fee.id}>
+                  <tr
+                    key={fee.id}
+                    onClick={() =>
+                      navigate(`/school/fees/${fee.id}`, {
+                        state: { fee },
+                      })
+                    }
+                    className="cursor-pointer hover:bg-slate-50"
+                  >
                     <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-slate-900">
                       {fee.student.firstName} {fee.student.lastName ?? ''}
                     </td>
