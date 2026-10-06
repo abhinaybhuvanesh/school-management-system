@@ -47,6 +47,19 @@ export async function getFees(): Promise<Fee[]> {
   return response.data.data
 }
 
+export interface FeeDetailsResponse {
+  success: boolean
+  data: Fee
+}
+
+export async function getFeeById(feeId: string): Promise<Fee> {
+  const response = await api.get<FeeDetailsResponse>(
+    `/fees/${feeId}`,
+  )
+
+  return response.data.data
+}
+
 export interface Payment {
   id: string
   feeId: string

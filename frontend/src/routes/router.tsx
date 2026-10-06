@@ -13,6 +13,7 @@ import SettingsPage from '../pages/SettingsPage'
 import SchoolDashboardLayout from '../layouts/SchoolDashboardLayout'
 import SchoolDashboardPage from '../pages/SchoolDashboardPage'
 import SchoolFeesPage from '../pages/SchoolFeesPage'
+import FeeDetailsPage from '../pages/fees/FeeDetailsPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/login" replace /> },
@@ -50,6 +51,10 @@ export const router = createBrowserRouter([
           {
             path: '/school/fees',
             element: <SchoolFeesPage />,
+          },
+          {
+            path: '/school/fees/:id',
+            element: <FeeDetailsPage />,
           },
         ],
       },
