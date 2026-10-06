@@ -46,3 +46,48 @@ export async function getFees(): Promise<Fee[]> {
   const response = await api.get<FeesResponse>('/fees')
   return response.data.data
 }
+
+export interface Payment {
+  id: string
+  feeId: string
+  amount: number | string
+  paymentDate: string
+  createdAt: string
+}
+
+export interface PaymentsResponse {
+  success: boolean
+  data: Payment[]
+}
+
+export interface CreatePaymentInput {
+  feeId: string
+  amount: number
+  paymentDate: string
+}
+
+export interface CreatePaymentResponse {
+  success: boolean
+  data: Payment
+}
+
+export async function getFeePayments(
+  feeId: string,
+): Promise<Payment[]> {
+  const response = await api.get<PaymentsResponse>(
+    `/fees/${feeId}/payments`,
+  )
+
+  return response.data.data
+}
+
+export async function createFeePayment(
+  payment: CreatePaymentInput,
+): Promise<Payment> {
+  const response = await api.post<CreatePaymentResponse>(
+    '/fees/payments',
+    payment,
+  )
+
+  return response.data.data
+}
