@@ -14,6 +14,8 @@ import SchoolDashboardLayout from '../layouts/SchoolDashboardLayout'
 import SchoolDashboardPage from '../pages/SchoolDashboardPage'
 import SchoolFeesPage from '../pages/SchoolFeesPage'
 import FeeDetailsPage from '../pages/fees/FeeDetailsPage'
+import CreateFeePage from '../pages/fees/CreateFeePage'
+import FeesReportsPage from '../pages/fees/FeesReportsPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/login" replace /> },
@@ -55,6 +57,14 @@ export const router = createBrowserRouter([
           {
             path: '/school/fees/:id',
             element: <FeeDetailsPage />,
+          },
+          {
+            path: '/school/fees/create',
+            element: <CreateFeePage />,
+          },
+          {
+            path: '/school/fees/reports',
+            element: <FeesReportsPage />,
           },
         ],
       },
