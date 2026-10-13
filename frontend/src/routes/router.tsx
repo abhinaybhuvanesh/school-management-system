@@ -1,3 +1,4 @@
+
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import SaanvikaLoginPage from '../features/auth/SaanvikaLoginPage'
 import CollegeLoginPlaceholder from '../pages/CollegeLoginPlaceholder'
@@ -16,33 +17,65 @@ import SchoolFeesPage from '../pages/SchoolFeesPage'
 import FeeDetailsPage from '../pages/fees/FeeDetailsPage'
 import CreateFeePage from '../pages/fees/CreateFeePage'
 import FeesReportsPage from '../pages/fees/FeesReportsPage'
+import InstitutionRequestsPage from '../pages/InstitutionRequestsPage'
+import AuditLogPage from '../pages/AuditLogPage'
 
 export const router = createBrowserRouter([
-  { path: '/', element: <Navigate to="/login" replace /> },
-
-  // Saanvika platform login
-  { path: '/login', element: <SaanvikaLoginPage /> },
-
-  // School login
-  { path: '/college/login', element: <CollegeLoginPlaceholder /> },
-
-  // Legal
-  { path: '/privacy', element: <PrivacyPolicyPage /> },
-  { path: '/terms', element: <TermsPage /> },
-
-  // Saanvika Admin
-  { path: '/users', element: <UsersRolesPage /> },
-
+  {
+    path: '/',
+    element: <Navigate to="/login" replace />,
+  },
+  {
+    path: '/login',
+    element: <SaanvikaLoginPage />,
+  },
+  {
+    path: '/college/login',
+    element: <CollegeLoginPlaceholder />,
+  },
+  {
+    path: '/privacy',
+    element: <PrivacyPolicyPage />,
+  },
+  {
+    path: '/terms',
+    element: <TermsPage />,
+  },
   {
     element: <ProtectedRoute />,
     children: [
-      { path: '/dashboard', element: <DashboardPage /> },
-      { path: '/organizations', element: <OrganizationsPage /> },
-      { path: '/branches', element: <BranchesPage /> },
-      { path: '/reports', element: <ReportsPage /> },
-      { path: '/settings', element: <SettingsPage /> },
-
-      // School Management
+      {
+        path: '/dashboard',
+        element: <DashboardPage />,
+      },
+      {
+        path: '/organizations',
+        element: <OrganizationsPage />,
+      },
+      {
+        path: '/institution-requests',
+        element: <InstitutionRequestsPage />,
+      },
+      {
+        path: '/branches',
+        element: <BranchesPage />,
+      },
+      {
+        path: '/users',
+        element: <UsersRolesPage />,
+      },
+      {
+        path: '/reports',
+        element: <ReportsPage />,
+      },
+      {
+        path: '/settings',
+        element: <SettingsPage />,
+      },
+      {
+        path: '/audit-log',
+        element: <AuditLogPage />,
+      },
       {
         element: <SchoolDashboardLayout />,
         children: [
@@ -70,6 +103,8 @@ export const router = createBrowserRouter([
       },
     ],
   },
-
-  { path: '*', element: <Navigate to="/login" replace /> },
+  {
+    path: '*',
+    element: <Navigate to="/login" replace />,
+  },
 ])

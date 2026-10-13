@@ -1,32 +1,31 @@
+
 import { NavLink, Link } from 'react-router-dom'
 
 const navigation = [
   { label: 'Dashboard', path: '/dashboard' },
+  { label: 'Institution Requests', path: '/institution-requests' },
   { label: 'Organizations', path: '/organizations' },
   { label: 'Branches', path: '/branches' },
   { label: 'Users & Roles', path: '/users' },
   { label: 'Reports', path: '/reports' },
   { label: 'Settings', path: '/settings' },
+  { label: 'Audit Log', path: '/audit-log' },
 ]
 
 export default function Sidebar() {
   return (
     <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
       <div className="border-b border-slate-200 px-6 py-5">
-        <Link
-  to="/dashboard"
-  className="flex items-center gap-3"
->
-  <img
-    src="/saanvika-logo.png"
-    alt="Saanvika Software Solutions"
-    className="h-10 w-auto object-contain"
-  />
-
-  <span className="text-lg font-semibold tracking-tight text-slate-950">
-    Saanvika Software Solutions
-  </span>
-</Link>
+        <Link to="/dashboard" className="flex items-center gap-3">
+          <img
+            src="/saanvika-logo.png"
+            alt="Saanvika Software Solutions"
+            className="h-10 w-auto object-contain"
+          />
+          <span className="text-lg font-semibold tracking-tight text-slate-950">
+            Saanvika Software Solutions
+          </span>
+        </Link>
 
         <p className="mt-1 text-xs text-slate-500">
           Platform Administration
