@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import Sidebar from '../components/layout/Sidebar'
 import Topbar from '../components/layout/Topbar'
 import { api } from '../lib/axios'
@@ -29,24 +30,15 @@ interface BranchesResponse {
   data: Branch[]
 }
 
-interface CreateBranchResponse {
-  success: boolean
-  data: Branch
-}
-
 export default function BranchesPage() {
-  const queryClient = useQueryClient()
-
-  const [isFormOpen, setIsFormOpen] = useState(false)
-  const [branchName, setBranchName] = useState('')
-  const [branchCode, setBranchCode] = useState('')
-  const [organizationId, setOrganizationId] = useState('')
-  const [formError, setFormError] = useState('')
+  const [search, setSearch] = useState('')
 
   const {
     data,
     isLoading,
     isError,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ['branches'],
     queryFn: async () => {
@@ -55,243 +47,120 @@ export default function BranchesPage() {
     },
   })
 
-  const createBranch = useMutation({
-    mutationFn: async () => {
-      const response = await api.post<CreateBranchResponse>(
-        '/branches',
-        {
-          name: branchName.trim(),
-          code: branchCode.trim(),
-          organizationId: organizationId.trim(),
-        },
-      )
-
-      return response.data
-    },
-
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['branches'],
-      })
-
-      setBranchName('')
-      setBranchCode('')
-      setOrganizationId('')
-      setFormError('')
-      setIsFormOpen(false)
-    },
-
-    onError: (error: unknown) => {
-      if (error instanceof Error) {
-        setFormError(error.message)
-      } else {
-        setFormError('Could not create the branch. Please try again.')
-      }
-    },
-  })
-
   const branches = data?.data ?? []
 
-  const handleCreateBranch = (event: React.FormEvent) => {
-    event.preventDefault()
+  const filteredBranches = useMemo(() => {
+    const query = search.trim().toLowerCase()
 
-    const name = branchName.trim()
-    const code = branchCode.trim()
-    const orgId = organizationId.trim()
+    if (!query) return branches
 
-    if (!name || !code || !orgId) {
-      setFormError(
-        'Branch name, branch code, and organization ID are required.',
-      )
-      return
-    }
+    return branches.filter(
+      (branch) =>
+        branch.name.toLowerCase().includes(query) ||
+        branch.code.toLowerCase().includes(query) ||
+        branch.organization.name.toLowerCase().includes(query),
+    )
+  }, [branches, search])
 
-    setFormError('')
-    createBranch.mutate()
-  }
+  const totalUsers = branches.reduce(
+    (total, branch) => total + branch._count.users,
+    0,
+  )
 
-  const handleOpenForm = () => {
-    setBranchName('')
-    setBranchCode('')
-    setOrganizationId('')
-    setFormError('')
-    setIsFormOpen(true)
-  }
-
-  const handleCloseForm = () => {
-    if (createBranch.isPending) return
-
-    setBranchName('')
-    setBranchCode('')
-    setOrganizationId('')
-    setFormError('')
-    setIsFormOpen(false)
-  }
+  const totalStudents = branches.reduce(
+    (total, branch) => total + branch._count.students,
+    0,
+  )
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[#F4F6F9] text-slate-900">
       <div className="flex min-h-screen">
         <Sidebar />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />
 
-          <main className="flex-1 px-5 py-8 sm:px-8 lg:px-10">
-            <div className="mx-auto max-w-7xl">
-              <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <main className="flex-1 px-5 py-7 sm:px-8 lg:px-10">
+            <div className="mx-auto max-w-[1440px]">
+              <header className="flex flex-col justify-between gap-5 border-b border-slate-200 pb-7 sm:flex-row sm:items-end">
                 <div>
-                  <p className="text-sm font-medium text-slate-500">
-                    Platform management
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+                    Platform administration
                   </p>
 
-                  <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
+                  <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
                     Branches
                   </h1>
 
-                  <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                    Manage branches belonging to organizations registered
-                    with Saanvika Software Solutions.
+                  <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+                    View branches registered under institutions on the
+                    Saanvika platform.
                   </p>
                 </div>
 
                 <button
                   type="button"
-                  onClick={handleOpenForm}
-                  className="w-fit border border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+                  onClick={() => void refetch()}
+                  disabled={isFetching}
+                  className="min-h-10 self-start border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
                 >
-                  Add branch
+                  {isFetching ? 'Refreshing...' : 'Refresh data'}
                 </button>
-              </div>
+              </header>
 
-              {isFormOpen && (
-                <section className="mt-6 border border-slate-200 bg-white">
-                  <div className="border-b border-slate-200 px-6 py-5">
+              <section className="mt-7 grid gap-4 sm:grid-cols-3">
+                <SummaryCard
+                  label="Total branches"
+                  value={
+                    isError ? 'Unavailable' : isLoading ? '...' : branches.length
+                  }
+                  description="Branches returned by the platform API"
+                />
+
+                <SummaryCard
+                  label="Users across branches"
+                  value={
+                    isError ? 'Unavailable' : isLoading ? '...' : totalUsers
+                  }
+                  description="Users associated with listed branches"
+                />
+
+                <SummaryCard
+                  label="Students across branches"
+                  value={
+                    isError ? 'Unavailable' : isLoading ? '...' : totalStudents
+                  }
+                  description="Students associated with listed branches"
+                />
+              </section>
+
+              <section className="mt-7 border border-slate-200 bg-white">
+                <div className="flex flex-col justify-between gap-4 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:px-6">
+                  <div>
                     <h2 className="text-base font-semibold text-slate-950">
-                      Add branch
+                      Branch directory
                     </h2>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      Create a branch under an existing organization.
+                      Review branch names, organizations, and current record counts.
                     </p>
                   </div>
 
-                  <form
-                    onSubmit={handleCreateBranch}
-                    className="px-6 py-6"
-                  >
-                    <div className="grid max-w-3xl gap-5 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="branch-name"
-                          className="block text-sm font-medium text-slate-700"
-                        >
-                          Branch name
-                        </label>
-
-                        <input
-                          id="branch-name"
-                          type="text"
-                          value={branchName}
-                          onChange={(event) =>
-                            setBranchName(event.target.value)
-                          }
-                          placeholder="Hyderabad Branch"
-                          disabled={createBranch.isPending}
-                          className="mt-2 block w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="branch-code"
-                          className="block text-sm font-medium text-slate-700"
-                        >
-                          Branch code
-                        </label>
-
-                        <input
-                          id="branch-code"
-                          type="text"
-                          value={branchCode}
-                          onChange={(event) =>
-                            setBranchCode(event.target.value)
-                          }
-                          placeholder="HYD01"
-                          disabled={createBranch.isPending}
-                          className="mt-2 block w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900"
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label
-                          htmlFor="organization-id"
-                          className="block text-sm font-medium text-slate-700"
-                        >
-                          Organization ID
-                        </label>
-
-                        <input
-                          id="organization-id"
-                          type="text"
-                          value={organizationId}
-                          onChange={(event) =>
-                            setOrganizationId(event.target.value)
-                          }
-                          placeholder="Existing organization ID"
-                          disabled={createBranch.isPending}
-                          className="mt-2 block w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900"
-                        />
-
-                        <p className="mt-2 text-xs text-slate-500">
-                          Use the ID of an existing organization.
-                        </p>
-                      </div>
-                    </div>
-
-                    {formError && (
-                      <p className="mt-4 text-sm text-red-600">
-                        {formError}
-                      </p>
-                    )}
-
-                    <div className="mt-5 flex gap-3">
-                      <button
-                        type="submit"
-                        disabled={createBranch.isPending}
-                        className="border border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {createBranch.isPending
-                          ? 'Adding...'
-                          : 'Add branch'}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleCloseForm}
-                        disabled={createBranch.isPending}
-                        className="border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                </section>
-              )}
-
-              <section className="mt-6 border border-slate-200 bg-white">
-                <div className="border-b border-slate-200 px-6 py-5">
-                  <h2 className="text-base font-semibold text-slate-950">
-                    Branch list
-                  </h2>
-
-                  <p className="mt-1 text-sm text-slate-500">
-                    Branches registered under Saanvika organizations.
-                  </p>
+                  <label className="block w-full sm:max-w-sm">
+                    <span className="sr-only">Search branches</span>
+                    <input
+                      type="search"
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder="Search branch or organization"
+                      className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-600 focus:ring-1 focus:ring-slate-600"
+                    />
+                  </label>
                 </div>
 
                 {isLoading && (
                   <div className="px-6 py-16 text-center">
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-slate-600">
                       Loading branches...
                     </p>
                   </div>
@@ -299,96 +168,151 @@ export default function BranchesPage() {
 
                 {isError && (
                   <div className="px-6 py-16 text-center">
-                    <p className="text-sm font-medium text-slate-900">
-                      Could not load branches
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Branches could not be loaded
+                    </h3>
+
+                    <p className="mt-2 text-sm leading-6 text-slate-500">
+                      Check the connection and try again.
                     </p>
 
-                    <p className="mt-2 text-sm text-slate-500">
-                      Please check the backend connection and try again.
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void refetch()}
+                      className="mt-4 border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      Try again
+                    </button>
                   </div>
                 )}
 
-                {!isLoading && !isError && branches.length === 0 && (
+                {!isLoading && !isError && filteredBranches.length === 0 && (
                   <div className="px-6 py-16 text-center">
-                    <p className="text-sm font-medium text-slate-900">
-                      No branches available
-                    </p>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      {branches.length === 0
+                        ? 'No branches available'
+                        : 'No matching branches'}
+                    </h3>
 
                     <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-                      There are currently no branch records to display.
-                      Branches will appear here once they are added to the
-                      platform.
+                      {branches.length === 0
+                        ? 'Branches will appear here when they are available through the platform API.'
+                        : 'Try a different branch name, branch code, or organization name.'}
                     </p>
+
+                    {search && (
+                      <button
+                        type="button"
+                        onClick={() => setSearch('')}
+                        className="mt-4 text-sm font-medium text-slate-800 underline underline-offset-4 hover:text-slate-500"
+                      >
+                        Clear search
+                      </button>
+                    )}
                   </div>
                 )}
 
-                {!isLoading && !isError && branches.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-slate-200">
-                      <thead className="bg-slate-50">
-                        <tr>
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Branch
-                          </th>
+                {!isLoading && !isError && filteredBranches.length > 0 && (
+                  <>
+                    <div className="border-b border-slate-200 bg-slate-50 px-5 py-3 sm:px-6">
+                      <p className="text-xs font-medium text-slate-500">
+                        Showing {filteredBranches.length} of {branches.length} branches
+                      </p>
+                    </div>
 
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Organization
-                          </th>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[760px] text-left">
+                        <thead className="bg-slate-50">
+                          <tr className="border-b border-slate-200">
+                            <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 sm:px-6">
+                              Branch
+                            </th>
 
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Users
-                          </th>
+                            <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 sm:px-6">
+                              Organization
+                            </th>
 
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Students
-                          </th>
+                            <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 sm:px-6">
+                              Users
+                            </th>
 
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Fees
-                          </th>
-                        </tr>
-                      </thead>
+                            <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 sm:px-6">
+                              Students
+                            </th>
 
-                      <tbody className="divide-y divide-slate-200 bg-white">
-                        {branches.map((branch) => (
-                          <tr key={branch.id}>
-                            <td className="px-6 py-4">
-                              <p className="text-sm font-medium text-slate-900">
-                                {branch.name}
-                              </p>
-
-                              <p className="mt-1 text-xs text-slate-500">
-                                {branch.code}
-                              </p>
-                            </td>
-
-                            <td className="px-6 py-4 text-sm text-slate-700">
-                              {branch.organization.name}
-                            </td>
-
-                            <td className="px-6 py-4 text-sm text-slate-700">
-                              {branch._count.users}
-                            </td>
-
-                            <td className="px-6 py-4 text-sm text-slate-700">
-                              {branch._count.students}
-                            </td>
-
-                            <td className="px-6 py-4 text-sm text-slate-700">
-                              {branch._count.fees}
-                            </td>
+                            <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 sm:px-6">
+                              Fees
+                            </th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredBranches.map((branch) => (
+                            <tr
+                              key={branch.id}
+                              className="transition-colors hover:bg-slate-50"
+                            >
+                              <td className="px-5 py-4 sm:px-6">
+                                <p className="text-sm font-semibold text-slate-900">
+                                  {branch.name}
+                                </p>
+
+                                <p className="mt-1 font-mono text-xs text-slate-500">
+                                  {branch.code}
+                                </p>
+                              </td>
+
+                              <td className="px-5 py-4 text-sm text-slate-700 sm:px-6">
+                                {branch.organization.name}
+                              </td>
+
+                              <td className="px-5 py-4 text-right text-sm tabular-nums text-slate-700 sm:px-6">
+                                {branch._count.users}
+                              </td>
+
+                              <td className="px-5 py-4 text-right text-sm tabular-nums text-slate-700 sm:px-6">
+                                {branch._count.students}
+                              </td>
+
+                              <td className="px-5 py-4 text-right text-sm tabular-nums text-slate-700 sm:px-6">
+                                {branch._count.fees}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </section>
             </div>
           </main>
         </div>
       </div>
+    </div>
+  )
+}
+
+function SummaryCard({
+  label,
+  value,
+  description,
+}: {
+  label: string
+  value: string | number
+  description: string
+}) {
+  return (
+    <div className="border border-slate-200 bg-white p-5 sm:p-6">
+      <p className="text-sm font-medium text-slate-600">{label}</p>
+
+      <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 tabular-nums">
+        {typeof value === 'number' ? value.toLocaleString() : value}
+      </p>
+
+      <p className="mt-3 border-t border-slate-100 pt-3 text-sm text-slate-500">
+        {description}
+      </p>
     </div>
   )
 }

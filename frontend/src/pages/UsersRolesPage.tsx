@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import Sidebar from '../components/layout/Sidebar'
 import Topbar from '../components/layout/Topbar'
 import { api } from '../lib/axios'
@@ -32,33 +33,16 @@ interface UsersResponse {
   data: User[]
 }
 
-interface CreateUserResponse {
-  success: boolean
-  data: User
-}
-
-const roles: Role[] = [
-  'SUPER_ADMIN',
-  'BRANCH_ADMIN',
-  'TEACHER',
-  'STUDENT',
-  'PARENT',
-]
-
 export default function UsersRolesPage() {
-  const queryClient = useQueryClient()
-
-  const [isFormOpen, setIsFormOpen] = useState(false)
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [role, setRole] = useState<Role>('TEACHER')
-  const [branchId, setBranchId] = useState('')
-  const [formError, setFormError] = useState('')
+  const [search, setSearch] = useState('')
+  const [selectedRole, setSelectedRole] = useState<Role | 'ALL'>('ALL')
 
   const {
     data,
     isLoading,
     isError,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ['users'],
     queryFn: async () => {
@@ -67,360 +51,323 @@ export default function UsersRolesPage() {
     },
   })
 
-  const createUser = useMutation({
-    mutationFn: async () => {
-      const response = await api.post<CreateUserResponse>('/users', {
-        email: email.trim(),
-        password,
-        role,
-        branchId: branchId.trim(),
-      })
-
-      return response.data
-    },
-
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['users'],
-      })
-
-      setEmail('')
-      setPassword('')
-      setRole('TEACHER')
-      setBranchId('')
-      setFormError('')
-      setIsFormOpen(false)
-    },
-
-    onError: (error: unknown) => {
-      if (error instanceof Error) {
-        setFormError(error.message)
-      } else {
-        setFormError('Could not create the user. Please try again.')
-      }
-    },
-  })
-
   const users = data?.data ?? []
 
-  const handleCreateUser = (event: React.FormEvent) => {
-    event.preventDefault()
+  const filteredUsers = useMemo(() => {
+    const query = search.trim().toLowerCase()
 
-    const trimmedEmail = email.trim()
-    const trimmedBranchId = branchId.trim()
+    return users.filter((user) => {
+      const matchesSearch =
+        !query ||
+        user.email.toLowerCase().includes(query) ||
+        user.id.toLowerCase().includes(query) ||
+        (user.branch?.name.toLowerCase().includes(query) ?? false) ||
+        (user.branch?.code.toLowerCase().includes(query) ?? false)
 
-    if (!trimmedEmail || !password || !role) {
-      setFormError('Email, password, and role are required.')
-      return
-    }
+      const matchesRole =
+        selectedRole === 'ALL' || user.role === selectedRole
 
-    if (role !== 'SUPER_ADMIN' && !trimmedBranchId) {
-      setFormError('Branch ID is required for this role.')
-      return
-    }
+      return matchesSearch && matchesRole
+    })
+  }, [users, search, selectedRole])
 
-    setFormError('')
-    createUser.mutate()
-  }
-
-  const handleOpenForm = () => {
-    setEmail('')
-    setPassword('')
-    setRole('TEACHER')
-    setBranchId('')
-    setFormError('')
-    setIsFormOpen(true)
-  }
-
-  const handleCloseForm = () => {
-    if (createUser.isPending) return
-
-    setEmail('')
-    setPassword('')
-    setRole('TEACHER')
-    setBranchId('')
-    setFormError('')
-    setIsFormOpen(false)
-  }
+  const roleCounts = useMemo(() => {
+    return users.reduce<Record<string, number>>((counts, user) => {
+      counts[user.role] = (counts[user.role] ?? 0) + 1
+      return counts
+    }, {})
+  }, [users])
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[#F4F6F9] text-slate-900">
       <div className="flex min-h-screen">
         <Sidebar />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />
 
-          <main className="flex-1 px-5 py-8 sm:px-8 lg:px-10">
-            <div className="mx-auto max-w-7xl">
-              <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <main className="flex-1 px-5 py-7 sm:px-8 lg:px-10">
+            <div className="mx-auto max-w-[1440px]">
+              <header className="flex flex-col justify-between gap-5 border-b border-slate-200 pb-7 sm:flex-row sm:items-end">
                 <div>
-                  <p className="text-sm font-medium text-slate-500">
-                    Platform management
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+                    Platform administration
                   </p>
 
-                  <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
-                    Users & Roles
+                  <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+                    Users &amp; Roles
                   </h1>
 
-                  <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                    Manage platform users and their access based on the roles
-                    available in the Saanvika management system.
+                  <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
+                    Review platform access and assigned roles. Individual
+                    student and fee records are managed within the institution.
                   </p>
                 </div>
 
                 <button
                   type="button"
-                  onClick={handleOpenForm}
-                  className="w-fit border border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+                  onClick={() => void refetch()}
+                  disabled={isFetching}
+                  className="min-h-10 self-start border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
                 >
-                  Add user
+                  {isFetching ? 'Refreshing...' : 'Refresh data'}
                 </button>
-              </div>
+              </header>
 
-              {isFormOpen && (
-                <section className="mt-6 border border-slate-200 bg-white">
-                  <div className="border-b border-slate-200 px-6 py-5">
+              <section className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <SummaryCard
+                  label="Total users"
+                  value={isError ? 'Unavailable' : isLoading ? '...' : users.length}
+                  description="Users returned by the platform API"
+                />
+
+                <SummaryCard
+                  label="Platform administrators"
+                  value={
+                    isError
+                      ? 'Unavailable'
+                      : isLoading
+                        ? '...'
+                        : roleCounts.SUPER_ADMIN ?? 0
+                  }
+                  description="Accounts with platform-level access"
+                />
+
+                <SummaryCard
+                  label="Branch administrators"
+                  value={
+                    isError
+                      ? 'Unavailable'
+                      : isLoading
+                        ? '...'
+                        : roleCounts.BRANCH_ADMIN ?? 0
+                  }
+                  description="Accounts assigned the branch admin role"
+                />
+
+                <SummaryCard
+                  label="Teachers"
+                  value={
+                    isError
+                      ? 'Unavailable'
+                      : isLoading
+                        ? '...'
+                        : roleCounts.TEACHER ?? 0
+                  }
+                  description="Teacher accounts in the returned records"
+                />
+              </section>
+
+              <section className="mt-7 border border-slate-200 bg-white">
+                <div className="flex flex-col justify-between gap-4 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:px-6">
+                  <div>
                     <h2 className="text-base font-semibold text-slate-950">
-                      Add user
+                      User directory
                     </h2>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      Create a user and assign their platform role.
+                      Search accounts and filter by assigned role.
                     </p>
                   </div>
 
-                  <form
-                    onSubmit={handleCreateUser}
-                    className="px-6 py-6"
-                  >
-                    <div className="grid max-w-3xl gap-5 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="user-email"
-                          className="block text-sm font-medium text-slate-700"
-                        >
-                          Email
-                        </label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label>
+                      <span className="sr-only">Search users</span>
+                      <input
+                        type="search"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="Search email, ID, or branch"
+                        className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-600 focus:ring-1 focus:ring-slate-600"
+                      />
+                    </label>
 
-                        <input
-                          id="user-email"
-                          type="email"
-                          value={email}
-                          onChange={(event) =>
-                            setEmail(event.target.value)
-                          }
-                          placeholder="teacher@example.com"
-                          disabled={createUser.isPending}
-                          className="mt-2 block w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="user-password"
-                          className="block text-sm font-medium text-slate-700"
-                        >
-                          Password
-                        </label>
-
-                        <input
-                          id="user-password"
-                          type="password"
-                          value={password}
-                          onChange={(event) =>
-                            setPassword(event.target.value)
-                          }
-                          placeholder="Enter password"
-                          disabled={createUser.isPending}
-                          className="mt-2 block w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="user-role"
-                          className="block text-sm font-medium text-slate-700"
-                        >
-                          Role
-                        </label>
-
-                        <select
-                          id="user-role"
-                          value={role}
-                          onChange={(event) =>
-                            setRole(event.target.value as Role)
-                          }
-                          disabled={createUser.isPending}
-                          className="mt-2 block w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
-                        >
-                          {roles.map((item) => (
-                            <option key={item} value={item}>
-                              {item}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="user-branch"
-                          className="block text-sm font-medium text-slate-700"
-                        >
-                          Branch ID
-                        </label>
-
-                        <input
-                          id="user-branch"
-                          type="text"
-                          value={branchId}
-                          onChange={(event) =>
-                            setBranchId(event.target.value)
-                          }
-                          placeholder="Existing branch ID"
-                          disabled={createUser.isPending}
-                          className="mt-2 block w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-900"
-                        />
-
-                        <p className="mt-2 text-xs text-slate-500">
-                          Required for branch-level users.
-                        </p>
-                      </div>
-                    </div>
-
-                    {formError && (
-                      <p className="mt-4 text-sm text-red-600">
-                        {formError}
-                      </p>
-                    )}
-
-                    <div className="mt-5 flex gap-3">
-                      <button
-                        type="submit"
-                        disabled={createUser.isPending}
-                        className="border border-slate-900 bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    <label>
+                      <span className="sr-only">Filter by role</span>
+                      <select
+                        value={selectedRole}
+                        onChange={(event) =>
+                          setSelectedRole(event.target.value as Role | 'ALL')
+                        }
+                        className="min-h-10 w-full border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-slate-600 focus:ring-1 focus:ring-slate-600"
                       >
-                        {createUser.isPending ? 'Adding...' : 'Add user'}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleCloseForm}
-                        disabled={createUser.isPending}
-                        className="border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                </section>
-              )}
-
-              <section className="mt-6 border border-slate-200 bg-white">
-                <div className="border-b border-slate-200 px-6 py-5">
-                  <h2 className="text-base font-semibold text-slate-950">
-                    Users and roles
-                  </h2>
-
-                  <p className="mt-1 text-sm text-slate-500">
-                    Users and their assigned roles on the platform.
-                  </p>
+                        <option value="ALL">All roles</option>
+                        <option value="SUPER_ADMIN">Super Admin</option>
+                        <option value="BRANCH_ADMIN">Branch Admin</option>
+                        <option value="TEACHER">Teacher</option>
+                        <option value="STUDENT">Student</option>
+                        <option value="PARENT">Parent</option>
+                      </select>
+                    </label>
+                  </div>
                 </div>
 
                 {isLoading && (
                   <div className="px-6 py-16 text-center">
-                    <p className="text-sm text-slate-500">
-                      Loading users...
-                    </p>
+                    <p className="text-sm text-slate-600">Loading users...</p>
                   </div>
                 )}
 
                 {isError && (
                   <div className="px-6 py-16 text-center">
-                    <p className="text-sm font-medium text-slate-900">
-                      Could not load users
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Users could not be loaded
+                    </h3>
+
+                    <p className="mt-2 text-sm leading-6 text-slate-500">
+                      Check the connection and try again.
                     </p>
 
-                    <p className="mt-2 text-sm text-slate-500">
-                      Please check the backend connection and try again.
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void refetch()}
+                      className="mt-4 border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      Try again
+                    </button>
                   </div>
                 )}
 
-                {!isLoading && !isError && users.length === 0 && (
+                {!isLoading && !isError && filteredUsers.length === 0 && (
                   <div className="px-6 py-16 text-center">
-                    <p className="text-sm font-medium text-slate-900">
-                      No users available
-                    </p>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      {users.length === 0
+                        ? 'No users available'
+                        : 'No matching users'}
+                    </h3>
 
                     <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-                      There are currently no user records to display.
+                      {users.length === 0
+                        ? 'User accounts will appear here when available through the platform API.'
+                        : 'Try a different search term or role filter.'}
                     </p>
+
+                    {(search || selectedRole !== 'ALL') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearch('')
+                          setSelectedRole('ALL')
+                        }}
+                        className="mt-4 text-sm font-medium text-slate-800 underline underline-offset-4 hover:text-slate-500"
+                      >
+                        Clear filters
+                      </button>
+                    )}
                   </div>
                 )}
 
-                {!isLoading && !isError && users.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-slate-200">
-                      <thead className="bg-slate-50">
-                        <tr>
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Email
-                          </th>
+                {!isLoading && !isError && filteredUsers.length > 0 && (
+                  <>
+                    <div className="border-b border-slate-200 bg-slate-50 px-5 py-3 sm:px-6">
+                      <p className="text-xs font-medium text-slate-500">
+                        Showing {filteredUsers.length} of {users.length} users
+                      </p>
+                    </div>
 
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Role
-                          </th>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[720px] text-left">
+                        <thead className="bg-slate-50">
+                          <tr className="border-b border-slate-200">
+                            <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 sm:px-6">
+                              Account
+                            </th>
 
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Branch
-                          </th>
+                            <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 sm:px-6">
+                              Role
+                            </th>
 
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Created
-                          </th>
-                        </tr>
-                      </thead>
+                            <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 sm:px-6">
+                              Branch
+                            </th>
 
-                      <tbody className="divide-y divide-slate-200 bg-white">
-                        {users.map((user) => (
-                          <tr key={user.id}>
-                            <td className="px-6 py-4">
-                              <p className="text-sm font-medium text-slate-900">
-                                {user.email}
-                              </p>
-
-                              <p className="mt-1 text-xs text-slate-500">
-                                {user.id}
-                              </p>
-                            </td>
-
-                            <td className="px-6 py-4 text-sm text-slate-700">
-                              {user.role}
-                            </td>
-
-                            <td className="px-6 py-4 text-sm text-slate-700">
-                              {user.branch
-                                ? `${user.branch.name} (${user.branch.code})`
-                                : 'Platform level'}
-                            </td>
-
-                            <td className="px-6 py-4 text-sm text-slate-600">
-                              {new Date(
-                                user.createdAt,
-                              ).toLocaleDateString()}
-                            </td>
+                            <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 sm:px-6">
+                              Date created
+                            </th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredUsers.map((user) => (
+                            <tr
+                              key={user.id}
+                              className="transition-colors hover:bg-slate-50"
+                            >
+                              <td className="px-5 py-4 sm:px-6">
+                                <p className="text-sm font-medium text-slate-900">
+                                  {user.email}
+                                </p>
+
+                                <p className="mt-1 break-all font-mono text-xs text-slate-500">
+                                  {user.id}
+                                </p>
+                              </td>
+
+                              <td className="px-5 py-4 text-sm text-slate-700 sm:px-6">
+                                {formatRole(user.role)}
+                              </td>
+
+                              <td className="px-5 py-4 text-sm text-slate-700 sm:px-6">
+                                {user.branch ? (
+                                  <>
+                                    <p>{user.branch.name}</p>
+                                    <p className="mt-1 font-mono text-xs text-slate-500">
+                                      {user.branch.code}
+                                    </p>
+                                  </>
+                                ) : (
+                                  <span className="text-slate-500">
+                                    Platform level
+                                  </span>
+                                )}
+                              </td>
+
+                              <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600 sm:px-6">
+                                {new Date(user.createdAt).toLocaleDateString()}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </section>
             </div>
           </main>
         </div>
       </div>
+    </div>
+  )
+}
+
+function formatRole(role: Role) {
+  return role
+    .split('_')
+    .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+    .join(' ')
+}
+
+function SummaryCard({
+  label,
+  value,
+  description,
+}: {
+  label: string
+  value: string | number
+  description: string
+}) {
+  return (
+    <div className="border border-slate-200 bg-white p-5 sm:p-6">
+      <p className="text-sm font-medium text-slate-600">{label}</p>
+
+      <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 tabular-nums">
+        {typeof value === 'number' ? value.toLocaleString() : value}
+      </p>
+
+      <p className="mt-3 border-t border-slate-100 pt-3 text-sm text-slate-500">
+        {description}
+      </p>
     </div>
   )
 }
