@@ -1,5 +1,7 @@
+
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import {
   exportFees,
   getClassFeeReport,
@@ -35,7 +37,10 @@ function formatDate(value: string) {
 }
 
 export default function FeesReportsPage() {
+  const navigate = useNavigate()
+
   const today = useMemo(() => new Date(), [])
+
   const thirtyDaysAgo = useMemo(() => {
     const date = new Date()
     date.setDate(date.getDate() - 30)
@@ -72,12 +77,12 @@ export default function FeesReportsPage() {
       fromDate,
       toDate,
     ],
-    queryFn: () =>
-      getCollectionReport(fromDate, toDate),
+    queryFn: () => getCollectionReport(fromDate, toDate),
     enabled:
       activeTab === 'collection' &&
       Boolean(fromDate) &&
-      Boolean(toDate),
+      Boolean(toDate) &&
+      fromDate <= toDate,
   })
 
   const paidQuery = useQuery({
@@ -93,33 +98,22 @@ export default function FeesReportsPage() {
   })
 
   const studentHistoryQuery = useQuery({
-    queryKey: [
-      'fee-student-history',
-      studentId,
-    ],
-    queryFn: () =>
-      getStudentFeeHistory(studentId),
+    queryKey: ['fee-student-history', studentId],
+    queryFn: () => getStudentFeeHistory(studentId),
     enabled:
-      activeTab === 'student' &&
-      Boolean(studentId),
+      activeTab === 'student' && Boolean(studentId),
   })
 
   const classReportQuery = useQuery({
-    queryKey: [
-      'fee-class-report',
-      className,
-    ],
-    queryFn: () =>
-      getClassFeeReport(className),
+    queryKey: ['fee-class-report', className],
+    queryFn: () => getClassFeeReport(className),
     enabled:
-      activeTab === 'class' &&
-      Boolean(className),
+      activeTab === 'class' && Boolean(className),
   })
 
   const handleExport = async () => {
     try {
       const blob = await exportFees()
-
       const url = window.URL.createObjectURL(blob)
       const link = document.createElement('a')
 
@@ -143,9 +137,7 @@ export default function FeesReportsPage() {
       ) ?? []
 
     return [...new Set(values)].sort((a, b) =>
-      a.localeCompare(b, undefined, {
-        numeric: true,
-      }),
+      a.localeCompare(b, undefined, { numeric: true }),
     )
   }, [studentsQuery.data])
 
@@ -153,18 +145,16 @@ export default function FeesReportsPage() {
     (student) => student.id === studentId,
   )
 
-  const selectedCategoryName = (
-    categoryId: string
-  ) => {
-    return (
-      categoriesQuery.data?.find(
-        (category) => category.id === categoryId,
-      )?.name ?? categoryId
-    )
-  }
+  const selectedCategoryName = (categoryId: string) =>
+    categoriesQuery.data?.find(
+      (category) => category.id === categoryId,
+    )?.name ?? categoryId
 
   const renderError = (message: string) => (
-    <div className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+    <div
+      role="alert"
+      className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+    >
       {message}
     </div>
   )
@@ -175,9 +165,15 @@ export default function FeesReportsPage() {
     </div>
   )
 
+  const tabClass = (tab: ReportTab) =>
+    `border-r border-slate-200 px-4 py-3 text-sm font-medium transition-colors ${
+      activeTab === tab
+        ? 'bg-teal-700 text-white'
+        : 'text-slate-600 hover:bg-slate-50'
+    }`
+
   return (
     <div className="p-6 sm:p-8">
-      {/* Header */}
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-medium text-teal-700">
@@ -194,70 +190,68 @@ export default function FeesReportsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExport}
-          className="border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Export CSV
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/school/fees')}
+            className="border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Back to Fees
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExport}
+            className="border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Export CSV
+          </button>
+        </div>
       </div>
 
-      {/* Report navigation */}
       <div className="mb-6 border border-slate-200 bg-white">
         <div className="flex flex-wrap border-b border-slate-200">
           <button
             type="button"
+            aria-pressed={activeTab === 'collection'}
             onClick={() => setActiveTab('collection')}
-            className={`border-r border-slate-200 px-5 py-3 text-sm font-medium ${
-              activeTab === 'collection'
-                ? 'bg-teal-700 text-white'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
+            className={tabClass('collection')}
           >
             Collection
           </button>
 
           <button
             type="button"
+            aria-pressed={activeTab === 'paid'}
             onClick={() => setActiveTab('paid')}
-            className={`border-r border-slate-200 px-5 py-3 text-sm font-medium ${
-              activeTab === 'paid'
-                ? 'bg-teal-700 text-white'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
+            className={tabClass('paid')}
           >
             Paid Fees
           </button>
 
           <button
             type="button"
+            aria-pressed={activeTab === 'pending'}
             onClick={() => setActiveTab('pending')}
-            className={`border-r border-slate-200 px-5 py-3 text-sm font-medium ${
-              activeTab === 'pending'
-                ? 'bg-teal-700 text-white'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
+            className={tabClass('pending')}
           >
             Pending Fees
           </button>
 
           <button
             type="button"
+            aria-pressed={activeTab === 'student'}
             onClick={() => setActiveTab('student')}
-            className={`border-r border-slate-200 px-5 py-3 text-sm font-medium ${
-              activeTab === 'student'
-                ? 'bg-teal-700 text-white'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
+            className={tabClass('student')}
           >
             Student History
           </button>
 
           <button
             type="button"
+            aria-pressed={activeTab === 'class'}
             onClick={() => setActiveTab('class')}
-            className={`px-5 py-3 text-sm font-medium ${
+            className={`px-4 py-3 text-sm font-medium transition-colors ${
               activeTab === 'class'
                 ? 'bg-teal-700 text-white'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -268,19 +262,16 @@ export default function FeesReportsPage() {
         </div>
       </div>
 
-      {/* Collection Report */}
       {activeTab === 'collection' && (
         <section>
           <div className="mb-5 border border-slate-200 bg-white p-5">
-            <div className="mb-4">
-              <h2 className="text-base font-semibold text-slate-900">
-                Collection Report
-              </h2>
+            <h2 className="text-base font-semibold text-slate-900">
+              Collection Report
+            </h2>
 
-              <p className="mt-1 text-sm text-slate-500">
-                View payments collected within a selected date range.
-              </p>
-            </div>
+            <p className="mt-1 mb-4 text-sm text-slate-500">
+              View payments collected within a selected date range.
+            </p>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
@@ -295,6 +286,7 @@ export default function FeesReportsPage() {
                   id="fromDate"
                   type="date"
                   value={fromDate}
+                  max={toDate || undefined}
                   onChange={(event) =>
                     setFromDate(event.target.value)
                   }
@@ -314,6 +306,7 @@ export default function FeesReportsPage() {
                   id="toDate"
                   type="date"
                   value={toDate}
+                  min={fromDate || undefined}
                   onChange={(event) =>
                     setToDate(event.target.value)
                   }
@@ -356,54 +349,34 @@ export default function FeesReportsPage() {
                     <table className="w-full text-left text-sm">
                       <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
-                          <th className="px-5 py-3">
-                            Payment ID
-                          </th>
-                          <th className="px-5 py-3">
-                            Fee ID
-                          </th>
-                          <th className="px-5 py-3">
-                            Amount
-                          </th>
-                          <th className="px-5 py-3">
-                            Payment Date
-                          </th>
-                          <th className="px-5 py-3">
-                            Created At
-                          </th>
+                          <th className="px-5 py-3">Payment ID</th>
+                          <th className="px-5 py-3">Fee ID</th>
+                          <th className="px-5 py-3">Amount</th>
+                          <th className="px-5 py-3">Payment Date</th>
+                          <th className="px-5 py-3">Created At</th>
                         </tr>
                       </thead>
 
                       <tbody className="divide-y divide-slate-100">
-                        {collectionQuery.data.map(
-                          (payment) => (
-                            <tr key={payment.id}>
-                              <td className="px-5 py-4 font-medium text-slate-900">
-                                {payment.id}
-                              </td>
-
-                              <td className="px-5 py-4 text-slate-600">
-                                {payment.feeId}
-                              </td>
-
-                              <td className="px-5 py-4 font-medium text-slate-900">
-                                {formatAmount(payment.amount)}
-                              </td>
-
-                              <td className="px-5 py-4 text-slate-600">
-                                {formatDate(
-                                  payment.paymentDate,
-                                )}
-                              </td>
-
-                              <td className="px-5 py-4 text-slate-600">
-                                {formatDate(
-                                  payment.createdAt,
-                                )}
-                              </td>
-                            </tr>
-                          ),
-                        )}
+                        {collectionQuery.data.map((payment) => (
+                          <tr key={payment.id}>
+                            <td className="px-5 py-4 font-medium text-slate-900">
+                              {payment.id}
+                            </td>
+                            <td className="px-5 py-4 text-slate-600">
+                              {payment.feeId}
+                            </td>
+                            <td className="px-5 py-4 font-medium text-slate-900">
+                              {formatAmount(payment.amount)}
+                            </td>
+                            <td className="px-5 py-4 text-slate-600">
+                              {formatDate(payment.paymentDate)}
+                            </td>
+                            <td className="px-5 py-4 text-slate-600">
+                              {formatDate(payment.createdAt)}
+                            </td>
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   </div>
@@ -413,14 +386,12 @@ export default function FeesReportsPage() {
         </section>
       )}
 
-      {/* Paid Fees */}
       {activeTab === 'paid' && (
         <section>
           <div className="mb-5">
             <h2 className="text-base font-semibold text-slate-900">
               Paid Fees Report
             </h2>
-
             <p className="mt-1 text-sm text-slate-500">
               View fees where the complete amount has been paid.
             </p>
@@ -429,9 +400,7 @@ export default function FeesReportsPage() {
           {paidQuery.isLoading && renderLoading()}
 
           {paidQuery.isError &&
-            renderError(
-              'Failed to load the paid fees report.',
-            )}
+            renderError('Failed to load the paid fees report.')}
 
           {paidQuery.data && (
             <div className="border border-slate-200 bg-white">
@@ -444,21 +413,11 @@ export default function FeesReportsPage() {
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                       <tr>
-                        <th className="px-5 py-3">
-                          Fee ID
-                        </th>
-                        <th className="px-5 py-3">
-                          Student ID
-                        </th>
-                        <th className="px-5 py-3">
-                          Total Amount
-                        </th>
-                        <th className="px-5 py-3">
-                          Paid Amount
-                        </th>
-                        <th className="px-5 py-3">
-                          Due Amount
-                        </th>
+                        <th className="px-5 py-3">Fee ID</th>
+                        <th className="px-5 py-3">Student ID</th>
+                        <th className="px-5 py-3">Total Amount</th>
+                        <th className="px-5 py-3">Paid Amount</th>
+                        <th className="px-5 py-3">Due Amount</th>
                       </tr>
                     </thead>
 
@@ -468,27 +427,17 @@ export default function FeesReportsPage() {
                           <td className="px-5 py-4 font-medium text-slate-900">
                             {fee.feeId}
                           </td>
-
                           <td className="px-5 py-4 text-slate-600">
                             {fee.studentId}
                           </td>
-
                           <td className="px-5 py-4 text-slate-900">
-                            {formatAmount(
-                              fee.totalAmount,
-                            )}
+                            {formatAmount(fee.totalAmount)}
                           </td>
-
                           <td className="px-5 py-4 font-medium text-slate-900">
-                            {formatAmount(
-                              fee.paidAmount,
-                            )}
+                            {formatAmount(fee.paidAmount)}
                           </td>
-
                           <td className="px-5 py-4 text-slate-600">
-                            {formatAmount(
-                              fee.dueAmount,
-                            )}
+                            {formatAmount(fee.dueAmount)}
                           </td>
                         </tr>
                       ))}
@@ -501,14 +450,12 @@ export default function FeesReportsPage() {
         </section>
       )}
 
-      {/* Pending Fees */}
       {activeTab === 'pending' && (
         <section>
           <div className="mb-5">
             <h2 className="text-base font-semibold text-slate-900">
               Pending Fees Report
             </h2>
-
             <p className="mt-1 text-sm text-slate-500">
               View outstanding fee amounts and partial payments.
             </p>
@@ -517,9 +464,7 @@ export default function FeesReportsPage() {
           {pendingQuery.isLoading && renderLoading()}
 
           {pendingQuery.isError &&
-            renderError(
-              'Failed to load the pending fees report.',
-            )}
+            renderError('Failed to load the pending fees report.')}
 
           {pendingQuery.data && (
             <div className="border border-slate-200 bg-white">
@@ -532,21 +477,11 @@ export default function FeesReportsPage() {
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                       <tr>
-                        <th className="px-5 py-3">
-                          Fee ID
-                        </th>
-                        <th className="px-5 py-3">
-                          Student ID
-                        </th>
-                        <th className="px-5 py-3">
-                          Total Amount
-                        </th>
-                        <th className="px-5 py-3">
-                          Paid Amount
-                        </th>
-                        <th className="px-5 py-3">
-                          Due Amount
-                        </th>
+                        <th className="px-5 py-3">Fee ID</th>
+                        <th className="px-5 py-3">Student ID</th>
+                        <th className="px-5 py-3">Total Amount</th>
+                        <th className="px-5 py-3">Paid Amount</th>
+                        <th className="px-5 py-3">Due Amount</th>
                       </tr>
                     </thead>
 
@@ -556,27 +491,17 @@ export default function FeesReportsPage() {
                           <td className="px-5 py-4 font-medium text-slate-900">
                             {fee.feeId}
                           </td>
-
                           <td className="px-5 py-4 text-slate-600">
                             {fee.studentId}
                           </td>
-
                           <td className="px-5 py-4 text-slate-900">
-                            {formatAmount(
-                              fee.totalAmount,
-                            )}
+                            {formatAmount(fee.totalAmount)}
                           </td>
-
                           <td className="px-5 py-4 text-slate-900">
-                            {formatAmount(
-                              fee.paidAmount,
-                            )}
+                            {formatAmount(fee.paidAmount)}
                           </td>
-
                           <td className="px-5 py-4 font-medium text-slate-900">
-                            {formatAmount(
-                              fee.dueAmount,
-                            )}
+                            {formatAmount(fee.dueAmount)}
                           </td>
                         </tr>
                       ))}
@@ -589,19 +514,15 @@ export default function FeesReportsPage() {
         </section>
       )}
 
-      {/* Student History */}
       {activeTab === 'student' && (
         <section>
           <div className="mb-5 border border-slate-200 bg-white p-5">
-            <div className="mb-4">
-              <h2 className="text-base font-semibold text-slate-900">
-                Student Fee History
-              </h2>
-
-              <p className="mt-1 text-sm text-slate-500">
-                View fee assignments and payments for a student.
-              </p>
-            </div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Student Fee History
+            </h2>
+            <p className="mt-1 mb-4 text-sm text-slate-500">
+              View fee assignments and payments for a student.
+            </p>
 
             <div className="max-w-xl">
               <label
@@ -614,23 +535,14 @@ export default function FeesReportsPage() {
               <select
                 id="reportStudent"
                 value={studentId}
-                onChange={(event) =>
-                  setStudentId(event.target.value)
-                }
+                onChange={(event) => setStudentId(event.target.value)}
                 disabled={studentsQuery.isLoading}
                 className="w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-600 disabled:bg-slate-50"
               >
-                <option value="">
-                  Select student
-                </option>
-
+                <option value="">Select student</option>
                 {studentsQuery.data?.map((student) => (
-                  <option
-                    key={student.id}
-                    value={student.id}
-                  >
-                    {student.firstName}{' '}
-                    {student.lastName ?? ''} (
+                  <option key={student.id} value={student.id}>
+                    {student.firstName} {student.lastName ?? ''} (
                     {student.admissionNumber})
                   </option>
                 ))}
@@ -639,9 +551,7 @@ export default function FeesReportsPage() {
           </div>
 
           {studentsQuery.isError &&
-            renderError(
-              'Failed to load students.',
-            )}
+            renderError('Failed to load students.')}
 
           {studentId &&
             studentHistoryQuery.isLoading &&
@@ -649,9 +559,7 @@ export default function FeesReportsPage() {
 
           {studentId &&
             studentHistoryQuery.isError &&
-            renderError(
-              'Failed to load the student fee history.',
-            )}
+            renderError('Failed to load the student fee history.')}
 
           {studentHistoryQuery.data && (
             <div className="space-y-5">
@@ -660,12 +568,10 @@ export default function FeesReportsPage() {
                   <p className="text-sm text-slate-500">
                     Selected Student
                   </p>
-
                   <p className="mt-1 text-base font-semibold text-slate-900">
                     {selectedStudent.firstName}{' '}
                     {selectedStudent.lastName ?? ''}
                   </p>
-
                   <p className="mt-1 text-sm text-slate-500">
                     {selectedStudent.admissionNumber}
                   </p>
@@ -687,8 +593,7 @@ export default function FeesReportsPage() {
                         <p className="text-xs uppercase tracking-wide text-slate-500">
                           Fee
                         </p>
-
-                        <p className="mt-1 text-sm font-medium text-slate-900">
+                        <p className="mt-1 break-all text-sm font-medium text-slate-900">
                           {fee.id}
                         </p>
                       </div>
@@ -697,11 +602,8 @@ export default function FeesReportsPage() {
                         <p className="text-xs uppercase tracking-wide text-slate-500">
                           Category
                         </p>
-
                         <p className="mt-1 text-sm font-medium text-slate-900">
-                          {selectedCategoryName(
-                            fee.categoryId,
-                          )}
+                          {selectedCategoryName(fee.categoryId)}
                         </p>
                       </div>
 
@@ -709,7 +611,6 @@ export default function FeesReportsPage() {
                         <p className="text-xs uppercase tracking-wide text-slate-500">
                           Amount
                         </p>
-
                         <p className="mt-1 text-sm font-medium text-slate-900">
                           {formatAmount(fee.amount)}
                         </p>
@@ -719,7 +620,6 @@ export default function FeesReportsPage() {
                         <p className="text-xs uppercase tracking-wide text-slate-500">
                           Status
                         </p>
-
                         <p className="mt-1 text-sm font-medium text-slate-900">
                           {fee.status}
                         </p>
@@ -740,40 +640,26 @@ export default function FeesReportsPage() {
                           <table className="w-full text-left text-sm">
                             <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                               <tr>
-                                <th className="px-3 py-3">
-                                  Payment ID
-                                </th>
-                                <th className="px-3 py-3">
-                                  Amount
-                                </th>
-                                <th className="px-3 py-3">
-                                  Payment Date
-                                </th>
+                                <th className="px-3 py-3">Payment ID</th>
+                                <th className="px-3 py-3">Amount</th>
+                                <th className="px-3 py-3">Payment Date</th>
                               </tr>
                             </thead>
 
                             <tbody className="divide-y divide-slate-100">
-                              {fee.payments.map(
-                                (payment) => (
-                                  <tr key={payment.id}>
-                                    <td className="px-3 py-3 text-slate-700">
-                                      {payment.id}
-                                    </td>
-
-                                    <td className="px-3 py-3 font-medium text-slate-900">
-                                      {formatAmount(
-                                        payment.amount,
-                                      )}
-                                    </td>
-
-                                    <td className="px-3 py-3 text-slate-600">
-                                      {formatDate(
-                                        payment.paymentDate,
-                                      )}
-                                    </td>
-                                  </tr>
-                                ),
-                              )}
+                              {fee.payments.map((payment) => (
+                                <tr key={payment.id}>
+                                  <td className="break-all px-3 py-3 text-slate-700">
+                                    {payment.id}
+                                  </td>
+                                  <td className="px-3 py-3 font-medium text-slate-900">
+                                    {formatAmount(payment.amount)}
+                                  </td>
+                                  <td className="px-3 py-3 text-slate-600">
+                                    {formatDate(payment.paymentDate)}
+                                  </td>
+                                </tr>
+                              ))}
                             </tbody>
                           </table>
                         </div>
@@ -787,19 +673,15 @@ export default function FeesReportsPage() {
         </section>
       )}
 
-      {/* Class Report */}
       {activeTab === 'class' && (
         <section>
           <div className="mb-5 border border-slate-200 bg-white p-5">
-            <div className="mb-4">
-              <h2 className="text-base font-semibold text-slate-900">
-                Class Fee Report
-              </h2>
-
-              <p className="mt-1 text-sm text-slate-500">
-                View fee records and payments for a class.
-              </p>
-            </div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Class Fee Report
+            </h2>
+            <p className="mt-1 mb-4 text-sm text-slate-500">
+              View fee records and payments for a class.
+            </p>
 
             <div className="max-w-xl">
               <label
@@ -812,16 +694,11 @@ export default function FeesReportsPage() {
               <select
                 id="reportClass"
                 value={className}
-                onChange={(event) =>
-                  setClassName(event.target.value)
-                }
+                onChange={(event) => setClassName(event.target.value)}
                 disabled={studentsQuery.isLoading}
                 className="w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-600 disabled:bg-slate-50"
               >
-                <option value="">
-                  Select class
-                </option>
-
+                <option value="">Select class</option>
                 {classOptions.map((value) => (
                   <option key={value} value={value}>
                     Class {value}
@@ -832,9 +709,7 @@ export default function FeesReportsPage() {
           </div>
 
           {studentsQuery.isError &&
-            renderError(
-              'Failed to load class information.',
-            )}
+            renderError('Failed to load class information.')}
 
           {className &&
             classReportQuery.isLoading &&
@@ -842,9 +717,7 @@ export default function FeesReportsPage() {
 
           {className &&
             classReportQuery.isError &&
-            renderError(
-              'Failed to load the class fee report.',
-            )}
+            renderError('Failed to load the class fee report.')}
 
           {classReportQuery.data && (
             <div className="border border-slate-200 bg-white">
@@ -857,80 +730,47 @@ export default function FeesReportsPage() {
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                       <tr>
-                        <th className="px-5 py-3">
-                          Student
-                        </th>
-                        <th className="px-5 py-3">
-                          Admission No.
-                        </th>
-                        <th className="px-5 py-3">
-                          Category
-                        </th>
-                        <th className="px-5 py-3">
-                          Amount
-                        </th>
-                        <th className="px-5 py-3">
-                          Paid
-                        </th>
-                        <th className="px-5 py-3">
-                          Status
-                        </th>
+                        <th className="px-5 py-3">Student</th>
+                        <th className="px-5 py-3">Admission No.</th>
+                        <th className="px-5 py-3">Category</th>
+                        <th className="px-5 py-3">Amount</th>
+                        <th className="px-5 py-3">Paid</th>
+                        <th className="px-5 py-3">Status</th>
                       </tr>
                     </thead>
 
                     <tbody className="divide-y divide-slate-100">
-                      {classReportQuery.data.map(
-                        (fee) => {
-                          const paidAmount =
-                            fee.payments.reduce(
-                              (total, payment) =>
-                                total +
-                                Number(
-                                  payment.amount,
-                                ),
-                              0,
-                            )
+                      {classReportQuery.data.map((fee) => {
+                        const paidAmount = fee.payments.reduce(
+                          (total, payment) =>
+                            total + Number(payment.amount),
+                          0,
+                        )
 
-                          return (
-                            <tr key={fee.id}>
-                              <td className="px-5 py-4 font-medium text-slate-900">
-                                {fee.student.firstName}{' '}
-                                {fee.student.lastName ??
-                                  ''}
-                              </td>
-
-                              <td className="px-5 py-4 text-slate-600">
-                                {
-                                  fee.student
-                                    .admissionNumber
-                                }
-                              </td>
-
-                              <td className="px-5 py-4 text-slate-600">
-                                {selectedCategoryName(
-                                  fee.categoryId,
-                                )}
-                              </td>
-
-                              <td className="px-5 py-4 text-slate-900">
-                                {formatAmount(
-                                  fee.amount,
-                                )}
-                              </td>
-
-                              <td className="px-5 py-4 text-slate-900">
-                                {formatAmount(
-                                  paidAmount,
-                                )}
-                              </td>
-
-                              <td className="px-5 py-4 font-medium text-slate-700">
-                                {fee.status}
-                              </td>
-                            </tr>
-                          )
-                        },
-                      )}
+                        return (
+                          <tr key={fee.id}>
+                            <td className="px-5 py-4 font-medium text-slate-900">
+                              {fee.student.firstName}{' '}
+                              {fee.student.lastName ?? ''}
+                            </td>
+                            <td className="px-5 py-4 text-slate-600">
+                              {fee.student.admissionNumber}
+                            </td>
+                            <td className="px-5 py-4 text-slate-600">
+                              {selectedCategoryName(fee.categoryId)}
+                            </td>
+                            <td className="px-5 py-4 text-slate-900">
+                              {formatAmount(fee.amount)}
+                            </td>
+                            <td className="px-5 py-4 text-slate-900">
+                              {formatAmount(paidAmount)}
+                            </td>
+                            <td className="px-5 py-4 font-medium text-slate-700">
+                              {fee.status}
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
