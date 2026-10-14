@@ -1,6 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AddStudentForm from '../../components/students/AddStudentForm'
+import {
+  createStudent,
+  getStudents,
+} from '../../features/students/studentService'
 import type {
   Student,
   StudentListPagination,
@@ -17,22 +21,48 @@ function StudentList() {
   const [currentPage, setCurrentPage] = useState(1)
   const [limit, setLimit] = useState(10)
 
-  /*
-   * Student records will be provided by the backend
-   * when API integration is completed.
-   *
-   * We intentionally do not add fake student data here.
-   */
-  const [students] = useState<Student[]>([])
+  const [students, setStudents] = useState<Student[]>([])
+  const [errorMessage, setErrorMessage] = useState('')
 
-  const [pagination] = useState<StudentListPagination>({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 0,
-  })
+  const [pagination, setPagination] = useState<StudentListPagination>({
+  page: 1,
+  limit: 10,
+  total: 0,
+  totalPages: 0,
+})
 
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false)
+  const loadStudents = async () => {
+  try {
+    setErrorMessage('')
+    const result = await getStudents()
+    setStudents(result.data)
+    setPagination(result.pagination)
+  } catch (error) {
+    console.error('Failed to load students:', error)
+    setErrorMessage('Could not load students. Please try again.')
+  }
+}
+
+useEffect(() => {
+  void loadStudents()
+}, [])
+
+const handleSaveStudent = async (
+  data: import('../../components/students/AddStudentForm').StudentFormData,
+) => {
+  try {
+    setErrorMessage('')
+    await createStudent(data)
+    await loadStudents()
+    setIsAddStudentOpen(false)
+  } catch (error) {
+    console.error('Failed to save student:', error)
+    setErrorMessage(
+      'Could not save student. Check the form details and try again.',
+    )
+  }
+}
 
   const hasFilters =
     searchTerm !== '' ||
@@ -76,8 +106,9 @@ function StudentList() {
           </div>
 
           <AddStudentForm
-            onCancel={() => setIsAddStudentOpen(false)}
-          />
+  onSave={handleSaveStudent}
+  onCancel={() => setIsAddStudentOpen(false)}
+/>
         </main>
       </div>
     )
@@ -107,6 +138,14 @@ function StudentList() {
             + Add Student
           </button>
         </div>
+        {errorMessage && (
+  <div
+    role="alert"
+    className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+  >
+    {errorMessage}
+  </div>
+)}
 
         {/* Students Card */}
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -313,7 +352,7 @@ function StudentList() {
                         <button
                           type="button"
                           onClick={() =>
-                            navigate(`/students/${student.id}`, {
+                            navigate(`/school/students/${student.id}`, {
                               state: { student },
                             })
                           }

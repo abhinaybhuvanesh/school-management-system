@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AddStudentForm from '../../components/students/AddStudentForm'
 import type { Student } from '../../types/student'
+import { updateStudent } from '../../features/students/studentService'
 
 interface StudentEditLocationState {
   student?: Student
@@ -79,20 +80,20 @@ function StudentEditPage() {
           mode="edit"
           student={student}
           onSave={async (data) => {
-            console.log('Student update data:', data)
+  try {
+    const updatedStudent = await updateStudent(student.id, data)
 
-            // Backend PUT API will be connected here later.
-            navigate(`/students/${student.id}`, {
-              state: {
-                student: {
-                  ...student,
-                  ...data,
-                },
-              },
-            })
-          }}
+    navigate(`/school/students/${student.id}`, {
+      state: { student: updatedStudent },
+      replace: true,
+    })
+  } catch (error) {
+    console.error('Failed to update student:', error)
+    throw error
+  }
+}}
           onCancel={() =>
-            navigate(`/students/${student.id}`, {
+            navigate(`/school/students/${student.id}`, {
               state: { student },
             })
           }

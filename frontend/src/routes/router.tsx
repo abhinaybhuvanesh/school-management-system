@@ -19,6 +19,9 @@ import CreateFeePage from '../pages/fees/CreateFeePage'
 import FeesReportsPage from '../pages/fees/FeesReportsPage'
 import InstitutionRequestsPage from '../pages/InstitutionRequestsPage'
 import AuditLogPage from '../pages/AuditLogPage'
+import StudentList from '../pages/students/StudentList'
+import StudentDetailsPage from '../pages/students/StudentDetailsPage'
+import StudentEditPage from '../pages/students/StudentEditPage'
 
 export const router = createBrowserRouter([
   {
@@ -98,6 +101,18 @@ export const router = createBrowserRouter([
           {
             path: '/school/fees/reports',
             element: <FeesReportsPage />,
+          },
+          {
+            path: '/school/students',
+            element: <StudentList />,
+          },
+          {
+            path: '/school/students/:id',
+            element: <StudentDetailsPage />,
+          },
+          { 
+            path: '/school/students/:id/edit',
+            element: <StudentEditPage />,
           },
         ],
       },
