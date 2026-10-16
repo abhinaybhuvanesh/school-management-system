@@ -166,3 +166,4 @@ export async function deactivateStudent(id: string) {
     throw error;
   }
 }
+

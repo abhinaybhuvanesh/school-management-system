@@ -3,6 +3,8 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import SaanvikaLoginPage from '../features/auth/SaanvikaLoginPage'
 import CollegeLoginPlaceholder from '../pages/CollegeLoginPlaceholder'
 import DashboardPage from '../pages/DashboardPage'
+import LandingPage from '../pages/LandingPage'
+import InstitutionRegistrationPage from '../pages/InstitutionRegistrationPage'
 import PrivacyPolicyPage from '../pages/PrivacyPolicyPage'
 import TermsPage from '../pages/TermsPage'
 import ProtectedRoute from './ProtectedRoute'
@@ -26,7 +28,11 @@ import StudentEditPage from '../pages/students/StudentEditPage'
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <Navigate to="/login" replace />,
+    element: <LandingPage />,
+  },
+  {
+    path: '/register-institution',
+    element: <InstitutionRegistrationPage />,
   },
   {
     path: '/login',
@@ -110,7 +116,7 @@ export const router = createBrowserRouter([
             path: '/school/students/:id',
             element: <StudentDetailsPage />,
           },
-          { 
+          {
             path: '/school/students/:id/edit',
             element: <StudentEditPage />,
           },
