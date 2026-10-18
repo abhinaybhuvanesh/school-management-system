@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -8,6 +9,26 @@ import {
   type Fee,
 } from '../../features/fees/feeService'
 
+type PaymentMethod =
+  | 'UPI'
+  | 'BANK_TRANSFER'
+  | 'CASH'
+  | 'CARD'
+  | 'CHEQUE'
+
+const paymentMethods: { value: PaymentMethod; label: string }[] = [
+  { value: 'UPI', label: 'UPI' },
+  { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+  { value: 'CASH', label: 'Cash' },
+  { value: 'CARD', label: 'Card' },
+  { value: 'CHEQUE', label: 'Cheque' },
+]
+
+const formatCurrency = (amount: number) =>
+  `₹${amount.toLocaleString('en-IN', {
+    maximumFractionDigits: 2,
+  })}`
+
 export default function FeeDetailsPage() {
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
@@ -15,12 +36,14 @@ export default function FeeDetailsPage() {
   const queryClient = useQueryClient()
 
   const feeFromList = location.state?.fee as Fee | undefined
-
-  const [showPaymentForm, setShowPaymentForm] = useState(false)
+  const [showPaymentForm, setShowPaymentForm] = useState(true)
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentDate, setPaymentDate] = useState(
     new Date().toISOString().split('T')[0],
   )
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>('UPI')
+  const [referenceNumber, setReferenceNumber] = useState('')
   const [paymentError, setPaymentError] = useState('')
 
   const {
@@ -48,29 +71,25 @@ export default function FeeDetailsPage() {
 
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['fee-payments', id],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['fee', id],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['fees'],
-        }),
+        queryClient.invalidateQueries({ queryKey: ['fee-payments', id] }),
+        queryClient.invalidateQueries({ queryKey: ['fee', id] }),
+        queryClient.invalidateQueries({ queryKey: ['fees'] }),
       ])
 
       setPaymentAmount('')
       setPaymentDate(new Date().toISOString().split('T')[0])
+      setPaymentMethod('UPI')
+      setReferenceNumber('')
       setPaymentError('')
       setShowPaymentForm(false)
     },
 
     onError: (error: unknown) => {
-      if (error instanceof Error) {
-        setPaymentError(error.message)
-      } else {
-        setPaymentError('Failed to record payment. Please try again.')
-      }
+      setPaymentError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to record payment. Please try again.',
+      )
     },
   })
 
@@ -90,7 +109,7 @@ export default function FeeDetailsPage() {
         <button
           type="button"
           onClick={() => navigate('/school/fees')}
-          className="mb-6 text-sm font-medium text-teal-700 hover:text-teal-800"
+          className="mb-6 text-sm font-medium text-[#1565C0] hover:text-[#1565C0]"
         >
           ← Back to Fees
         </button>
@@ -113,23 +132,33 @@ export default function FeeDetailsPage() {
     : 'Student information unavailable'
 
   const totalPayments = payments.reduce(
-    (total: number, payment) => total + Number(payment.amount),
+    (total, payment) => total + Number(payment.amount),
     0,
   )
 
-  const remainingAmount = Math.max(
-    Number(displayFee.amount) - totalPayments,
-    0,
-  )
+  const feeAmount = Number(displayFee.amount)
+  const remainingAmount = Math.max(feeAmount - totalPayments, 0)
+  const paymentProgress =
+    feeAmount > 0
+      ? Math.min((totalPayments / feeAmount) * 100, 100)
+      : 0
 
-  const handleRecordPayment = (event: React.FormEvent<HTMLFormElement>) => {
+  const feeStatus =
+    remainingAmount === 0
+      ? 'PAID'
+      : totalPayments > 0
+        ? 'PARTIALLY_PAID'
+        : displayFee.status
+
+  const handleRecordPayment = (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
     event.preventDefault()
-
     setPaymentError('')
 
     const amount = Number(paymentAmount)
 
-    if (!paymentAmount || Number.isNaN(amount) || amount <= 0) {
+    if (!paymentAmount || !Number.isFinite(amount) || amount <= 0) {
       setPaymentError('Enter a valid payment amount.')
       return
     }
@@ -141,8 +170,8 @@ export default function FeeDetailsPage() {
 
     if (amount > remainingAmount) {
       setPaymentError(
-        `Payment cannot exceed the remaining amount of ₹${remainingAmount.toLocaleString(
-          'en-IN',
+        `Payment cannot exceed the remaining amount of ${formatCurrency(
+          remainingAmount,
         )}.`,
       )
       return
@@ -152,6 +181,8 @@ export default function FeeDetailsPage() {
       feeId: displayFee.id,
       amount,
       paymentDate,
+      method: paymentMethod,
+      referenceNumber: referenceNumber.trim() || undefined,
     })
   }
 
@@ -161,12 +192,12 @@ export default function FeeDetailsPage() {
         <button
           type="button"
           onClick={() => navigate('/school/fees')}
-          className="mb-4 text-sm font-medium text-teal-700 hover:text-teal-800"
+          className="mb-4 text-sm font-medium text-[#1565C0] hover:text-[#1565C0]"
         >
           ← Back to Fees
         </button>
 
-        <p className="text-sm font-medium text-teal-700">
+        <p className="text-sm font-medium text-[#1565C0]">
           Fees Management
         </p>
 
@@ -190,7 +221,6 @@ export default function FeeDetailsPage() {
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Student
               </p>
-
               <p className="mt-1 text-sm font-medium text-slate-900">
                 {studentName}
               </p>
@@ -200,7 +230,6 @@ export default function FeeDetailsPage() {
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Admission No.
               </p>
-
               <p className="mt-1 text-sm text-slate-700">
                 {displayFee.student?.admissionNumber ??
                   displayFee.studentId}
@@ -211,7 +240,6 @@ export default function FeeDetailsPage() {
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Class
               </p>
-
               <p className="mt-1 text-sm text-slate-700">
                 {displayFee.student
                   ? `${displayFee.student.className}-${displayFee.student.section}`
@@ -223,10 +251,8 @@ export default function FeeDetailsPage() {
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Fee Category
               </p>
-
               <p className="mt-1 text-sm text-slate-700">
-                {displayFee.category?.name ??
-                  displayFee.categoryId}
+                {displayFee.category?.name ?? displayFee.categoryId}
               </p>
             </div>
 
@@ -234,7 +260,6 @@ export default function FeeDetailsPage() {
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Academic Year
               </p>
-
               <p className="mt-1 text-sm text-slate-700">
                 {displayFee.academicYear?.name ??
                   displayFee.academicYearId}
@@ -245,41 +270,51 @@ export default function FeeDetailsPage() {
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 Status
               </p>
-
               <p className="mt-1 text-sm font-medium text-slate-700">
-                {fee.status}
+                {feeStatus.replaceAll('_', ' ')}
               </p>
             </div>
           </div>
         </div>
 
         <div className="border border-slate-200 bg-white p-6">
-          <p className="text-sm text-slate-500">
-            Total Fee
-          </p>
-
+          <p className="text-sm text-slate-500">Total Fee</p>
           <p className="mt-2 text-2xl font-semibold text-slate-900">
-            ₹{Number(displayFee.amount).toLocaleString('en-IN')}
+            {formatCurrency(feeAmount)}
           </p>
 
           <div className="mt-6 border-t border-slate-200 pt-5">
-            <p className="text-sm text-slate-500">
-              Payments Recorded
-            </p>
-
+            <p className="text-sm text-slate-500">Payments Recorded</p>
             <p className="mt-1 text-lg font-semibold text-slate-900">
-              ₹{totalPayments.toLocaleString('en-IN')}
+              {formatCurrency(totalPayments)}
             </p>
           </div>
 
           <div className="mt-5 border-t border-slate-200 pt-5">
-            <p className="text-sm text-slate-500">
-              Remaining
-            </p>
-
+            <p className="text-sm text-slate-500">Remaining</p>
             <p className="mt-1 text-lg font-semibold text-slate-900">
-              ₹{remainingAmount.toLocaleString('en-IN')}
+              {formatCurrency(remainingAmount)}
             </p>
+          </div>
+
+          <div className="mt-5">
+            <div className="mb-2 flex justify-between text-xs text-slate-500">
+              <span>Payment progress</span>
+              <span>{paymentProgress.toFixed(0)}%</span>
+            </div>
+            <div
+              className="h-2 w-full bg-slate-100"
+              role="progressbar"
+              aria-label="Fee payment progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(paymentProgress)}
+            >
+              <div
+                className="h-2 bg-[#1966C5] transition-[width]"
+                style={{ width: `${paymentProgress}%` }}
+              />
+            </div>
           </div>
 
           <button
@@ -289,7 +324,7 @@ export default function FeeDetailsPage() {
               setShowPaymentForm((current) => !current)
             }}
             disabled={remainingAmount === 0}
-            className="mt-6 w-full border border-teal-700 bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300"
+            className="mt-6 w-full border border-[#1565C0] bg-[#1966C5] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#154A9B] disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300"
           >
             {remainingAmount === 0
               ? 'Fee Fully Paid'
@@ -307,7 +342,7 @@ export default function FeeDetailsPage() {
           </h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            Record a payment against this fee.
+            Record a full or partial payment against this fee.
           </p>
 
           <form
@@ -321,24 +356,22 @@ export default function FeeDetailsPage() {
               >
                 Amount
               </label>
-
               <input
                 id="paymentAmount"
                 type="number"
-                min="1"
+                min="0.01"
                 max={remainingAmount}
                 step="0.01"
+                required
                 value={paymentAmount}
                 onChange={(event) =>
                   setPaymentAmount(event.target.value)
                 }
                 placeholder="Enter amount"
-                className="mt-2 block w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                className="mt-2 block w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#1565C0] focus:ring-1 focus:ring-[#1565C0]"
               />
-
               <p className="mt-1 text-xs text-slate-500">
-                Remaining: ₹
-                {remainingAmount.toLocaleString('en-IN')}
+                Remaining: {formatCurrency(remainingAmount)}
               </p>
             </div>
 
@@ -349,23 +382,68 @@ export default function FeeDetailsPage() {
               >
                 Payment Date
               </label>
-
               <input
                 id="paymentDate"
                 type="date"
+                required
                 value={paymentDate}
                 onChange={(event) =>
                   setPaymentDate(event.target.value)
                 }
-                className="mt-2 block w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600"
+                className="mt-2 block w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#1565C0] focus:ring-1 focus:ring-[#1565C0]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="paymentMethod"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Payment Method
+              </label>
+              <select
+                id="paymentMethod"
+                required
+                value={paymentMethod}
+                onChange={(event) =>
+                  setPaymentMethod(event.target.value as PaymentMethod)
+                }
+                className="mt-2 block w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#1565C0] focus:ring-1 focus:ring-[#1565C0]"
+              >
+                {paymentMethods.map((method) => (
+                  <option key={method.value} value={method.value}>
+                    {method.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="referenceNumber"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Transaction / Reference Number
+              </label>
+              <input
+                id="referenceNumber"
+                type="text"
+                maxLength={120}
+                value={referenceNumber}
+                onChange={(event) =>
+                  setReferenceNumber(event.target.value)
+                }
+                placeholder="Transaction ID (optional)"
+                className="mt-2 block w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#1565C0] focus:ring-1 focus:ring-[#1565C0]"
               />
             </div>
 
             {paymentError && (
-              <div className="sm:col-span-2 border border-red-200 bg-red-50 px-4 py-3">
-                <p className="text-sm text-red-700">
-                  {paymentError}
-                </p>
+              <div
+                role="alert"
+                className="border border-red-200 bg-red-50 px-4 py-3 sm:col-span-2"
+              >
+                <p className="text-sm text-red-700">{paymentError}</p>
               </div>
             )}
 
@@ -384,7 +462,7 @@ export default function FeeDetailsPage() {
               <button
                 type="submit"
                 disabled={paymentMutation.isPending}
-                className="border border-teal-700 bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="border border-[#1565C0] bg-[#1966C5] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#154A9B] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {paymentMutation.isPending
                   ? 'Recording...'
@@ -432,11 +510,15 @@ export default function FeeDetailsPage() {
                     <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Payment Date
                     </th>
-
                     <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Amount
                     </th>
-
+                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Method
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Reference Number
+                    </th>
                     <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Recorded
                     </th>
@@ -446,23 +528,26 @@ export default function FeeDetailsPage() {
                 <tbody className="divide-y divide-slate-200">
                   {payments.map((payment) => (
                     <tr key={payment.id}>
-                      <td className="px-6 py-4 text-sm text-slate-700">
-                        {new Date(
-                          payment.paymentDate,
-                        ).toLocaleDateString('en-IN')}
-                      </td>
-
-                      <td className="px-6 py-4 text-sm font-semibold text-slate-900">
-                        ₹
-                        {Number(payment.amount).toLocaleString(
+                      <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-700">
+                        {new Date(payment.paymentDate).toLocaleDateString(
                           'en-IN',
                         )}
                       </td>
-
-                      <td className="px-6 py-4 text-sm text-slate-500">
-                        {new Date(
-                          payment.createdAt,
-                        ).toLocaleDateString('en-IN')}
+                      <td className="whitespace-nowrap px-6 py-4 text-sm font-semibold text-slate-900">
+                        {formatCurrency(Number(payment.amount))}
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-700">
+                        {paymentMethods.find(
+                          (method) => method.value === payment.method,
+                        )?.label ?? payment.method ?? 'Not recorded'}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-slate-700">
+                        {payment.referenceNumber || 'Not provided'}
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-500">
+                        {new Date(payment.createdAt).toLocaleDateString(
+                          'en-IN',
+                        )}
                       </td>
                     </tr>
                   ))}

@@ -8,6 +8,7 @@ import InstitutionRegistrationPage from '../pages/InstitutionRegistrationPage'
 import PrivacyPolicyPage from '../pages/PrivacyPolicyPage'
 import TermsPage from '../pages/TermsPage'
 import ProtectedRoute from './ProtectedRoute'
+import RoleProtectedRoute from './RoleProtectedRoute'
 import OrganizationsPage from '../pages/OrganizationsPage'
 import BranchesPage from '../pages/BranchesPage'
 import UsersRolesPage from '../pages/UsersRolesPage'
@@ -19,11 +20,14 @@ import SchoolFeesPage from '../pages/SchoolFeesPage'
 import FeeDetailsPage from '../pages/fees/FeeDetailsPage'
 import CreateFeePage from '../pages/fees/CreateFeePage'
 import FeesReportsPage from '../pages/fees/FeesReportsPage'
+import FeeCategoriesPage from '../pages/fees/FeeCategoriesPage'
+import MyFeesPage from '../pages/fees/MyFeesPage'
 import InstitutionRequestsPage from '../pages/InstitutionRequestsPage'
 import AuditLogPage from '../pages/AuditLogPage'
 import StudentList from '../pages/students/StudentList'
 import StudentDetailsPage from '../pages/students/StudentDetailsPage'
 import StudentEditPage from '../pages/students/StudentEditPage'
+import TransportPage from '../pages/TransportPage'
 
 export const router = createBrowserRouter([
   {
@@ -85,6 +89,21 @@ export const router = createBrowserRouter([
         path: '/audit-log',
         element: <AuditLogPage />,
       },
+
+      // Student and parent fee portal
+      {
+        element: (
+          <RoleProtectedRoute allowedRoles={['STUDENT', 'PARENT']} />
+        ),
+        children: [
+          {
+            path: '/my-fees',
+            element: <MyFeesPage />,
+          },
+        ],
+      },
+
+      // Existing school administration routes
       {
         element: <SchoolDashboardLayout />,
         children: [
@@ -97,16 +116,20 @@ export const router = createBrowserRouter([
             element: <SchoolFeesPage />,
           },
           {
-            path: '/school/fees/:id',
-            element: <FeeDetailsPage />,
-          },
-          {
             path: '/school/fees/create',
             element: <CreateFeePage />,
           },
           {
             path: '/school/fees/reports',
             element: <FeesReportsPage />,
+          },
+          {
+            path: '/school/fees/categories',
+            element: <FeeCategoriesPage />,
+          },
+          {
+            path: '/school/fees/:id',
+            element: <FeeDetailsPage />,
           },
           {
             path: '/school/students',
@@ -119,6 +142,10 @@ export const router = createBrowserRouter([
           {
             path: '/school/students/:id/edit',
             element: <StudentEditPage />,
+          },
+          {
+            path: '/school/transport',
+            element: <TransportPage />,
           },
         ],
       },
