@@ -168,7 +168,7 @@ export default function FeesReportsPage() {
   const tabClass = (tab: ReportTab) =>
     `border-r border-slate-200 px-4 py-3 text-sm font-medium transition-colors ${
       activeTab === tab
-        ? 'bg-teal-700 text-white'
+        ? 'bg-[#1966C5] text-white'
         : 'text-slate-600 hover:bg-slate-50'
     }`
 
@@ -176,7 +176,7 @@ export default function FeesReportsPage() {
     <div className="p-6 sm:p-8">
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-sm font-medium text-teal-700">
+          <p className="text-sm font-medium text-[#1565C0]">
             Fees Management
           </p>
 
@@ -253,7 +253,7 @@ export default function FeesReportsPage() {
             onClick={() => setActiveTab('class')}
             className={`px-4 py-3 text-sm font-medium transition-colors ${
               activeTab === 'class'
-                ? 'bg-teal-700 text-white'
+                ? 'bg-[#1966C5] text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
@@ -290,7 +290,7 @@ export default function FeesReportsPage() {
                   onChange={(event) =>
                     setFromDate(event.target.value)
                   }
-                  className="w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-600"
+                  className="w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#1565C0]"
                 />
               </div>
 
@@ -310,7 +310,7 @@ export default function FeesReportsPage() {
                   onChange={(event) =>
                     setToDate(event.target.value)
                   }
-                  className="w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-600"
+                  className="w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#1565C0]"
                 />
               </div>
             </div>
@@ -537,7 +537,7 @@ export default function FeesReportsPage() {
                 value={studentId}
                 onChange={(event) => setStudentId(event.target.value)}
                 disabled={studentsQuery.isLoading}
-                className="w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-600 disabled:bg-slate-50"
+                className="w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#1565C0] disabled:bg-slate-50"
               >
                 <option value="">Select student</option>
                 {studentsQuery.data?.map((student) => (
@@ -696,7 +696,7 @@ export default function FeesReportsPage() {
                 value={className}
                 onChange={(event) => setClassName(event.target.value)}
                 disabled={studentsQuery.isLoading}
-                className="w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-600 disabled:bg-slate-50"
+                className="w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#1565C0] disabled:bg-slate-50"
               >
                 <option value="">Select class</option>
                 {classOptions.map((value) => (
