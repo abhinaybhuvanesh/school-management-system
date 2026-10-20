@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 
-export function generateToken(userId: string, role: string) {
+export function generateToken(userId: string, role: string, organizationId: string | null = null, branchId: string | null = null) {
   const secret = process.env.JWT_SECRET;
 
   if (!secret) {
@@ -8,7 +8,7 @@ export function generateToken(userId: string, role: string) {
   }
 
   return jwt.sign(
-    { userId, role },
+    { userId, role, organizationId, branchId },
     secret,
     { expiresIn: "15m" }
   );

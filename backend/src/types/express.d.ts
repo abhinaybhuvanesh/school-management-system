@@ -1,4 +1,3 @@
-
 import "express";
 
 declare global {
@@ -6,7 +5,8 @@ declare global {
     interface User {
       userId: string;
       role: string;
-      branchId: string | null
+      branchId: string | null;
+      organizationId: string | null;
     }
 
     interface Request {
