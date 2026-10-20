@@ -7,6 +7,7 @@ export interface AuthenticatedRequest extends Request {
     userId: string;
     role: string;
     branchId: string | null;
+    organizationId: string | null;
   };
 }
 
@@ -57,11 +58,14 @@ export function authenticateToken(
 
     const branchId =
       typeof payload.branchId === "string" ? payload.branchId : null;
+    const organizationId =
+      typeof payload.organizationId === "string" ? payload.organizationId : null;
 
     req.user = {
       userId: payload.userId,
       role: payload.role,
-      branchId
+      branchId,
+      organizationId
     };
 
     next();

@@ -10,9 +10,12 @@ model User {
   id        String   @id @default(uuid())
   email     String   @unique
   password  String
-  role      String
+  role           String
 
-  branchId  String?
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  branchId       String?
   branch    Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
@@ -22,6 +25,7 @@ model User {
 model Organization {
   id        String   @id @default(uuid())
   name      String
+  users     User[]
   branches  Branch[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -49,6 +53,12 @@ model Branch {
   users          User[]
   students       Student[]
   fees           Fee[]
+
+  transportVehicles TransportVehicle[]
+  transportRoutes   TransportRoute[]
+  transportDrivers  TransportDriver[]
+
+  @@unique([id, organizationId])
 
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -84,8 +94,9 @@ model Student {
 
   branch       Branch       @relation(fields: [branchId], references: [id])
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
-  guardians    Guardian[]
-  fees         Fee[]
+  guardians            Guardian[]
+  fees                 Fee[]
+  transportAssignments StudentTransportAssignment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -169,4 +180,125 @@ model InstitutionRegistration {
 
   @@index([status])
   @@index([email])
+}
+
+model TransportVehicle {
+  id                 String   @id @default(uuid())
+  organizationId     String
+  branchId           String
+  registrationNumber String
+  vehicleType        String
+  seatingCapacity    Int
+  status             String   @default("ACTIVE")
+  branch              Branch @relation(fields: [branchId, organizationId], references: [id, organizationId])
+  assignments         TransportVehicleAssignment[]
+  driverAssignments   TransportDriverAssignment[]
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  @@unique([organizationId, registrationNumber])
+  @@unique([id, organizationId])
+  @@index([branchId, status])
+}
+
+model TransportRoute {
+  id             String   @id @default(uuid())
+  organizationId String
+  branchId       String
+  routeName      String
+  routeCode      String
+  startingPoint  String
+  destination    String
+  status         String   @default("ACTIVE")
+  branch         Branch @relation(fields: [branchId, organizationId], references: [id, organizationId])
+  stops          TransportStop[]
+  assignments    TransportVehicleAssignment[]
+  students       StudentTransportAssignment[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  @@unique([organizationId, routeCode])
+  @@unique([id, organizationId])
+  @@index([branchId, status])
+}
+
+model TransportStop {
+  id        String @id @default(uuid())
+  routeId   String
+  stopName  String
+  stopOrder Int
+  route     TransportRoute @relation(fields: [routeId], references: [id])
+  pickupAssignments  StudentTransportAssignment[] @relation("PickupStop")
+  dropoffAssignments StudentTransportAssignment[] @relation("DropoffStop")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([routeId, stopOrder])
+  @@unique([id, routeId])
+  @@index([routeId])
+}
+
+model TransportDriver {
+  id                   String   @id @default(uuid())
+  organizationId       String
+  branchId             String
+  fullName             String
+  phone                String
+  drivingLicenceNumber String
+  licenceExpiry        DateTime
+  status               String   @default("ACTIVE")
+  branch               Branch @relation(fields: [branchId, organizationId], references: [id, organizationId])
+  assignments          TransportDriverAssignment[]
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  @@unique([id, organizationId])
+  @@index([branchId, status])
+}
+
+model TransportVehicleAssignment {
+  id        String   @id @default(uuid())
+  vehicleId String
+  routeId   String
+  startDate DateTime
+  endDate   DateTime?
+  status    String   @default("ACTIVE")
+  vehicle   TransportVehicle @relation(fields: [vehicleId], references: [id])
+  route     TransportRoute @relation(fields: [routeId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([vehicleId, status])
+  @@index([routeId, status])
+}
+
+model TransportDriverAssignment {
+  id        String   @id @default(uuid())
+  driverId  String
+  vehicleId String
+  startDate DateTime
+  endDate   DateTime?
+  status    String   @default("ACTIVE")
+  driver    TransportDriver @relation(fields: [driverId], references: [id])
+  vehicle   TransportVehicle @relation(fields: [vehicleId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([driverId, status])
+  @@index([vehicleId, status])
+}
+
+model StudentTransportAssignment {
+  id            String   @id @default(uuid())
+  studentId     String
+  routeId       String
+  pickupStopId  String
+  dropoffStopId String
+  startDate     DateTime
+  endDate       DateTime?
+  status        String   @default("ACTIVE")
+  student       Student @relation(fields: [studentId], references: [id])
+  route         TransportRoute @relation(fields: [routeId], references: [id])
+  pickupStop    TransportStop @relation("PickupStop", fields: [pickupStopId], references: [id])
+  dropoffStop   TransportStop @relation("DropoffStop", fields: [dropoffStopId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@index([studentId, status])
+  @@index([routeId, status])
+  @@index([pickupStopId])
+  @@index([dropoffStopId])
 }
