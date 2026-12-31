@@ -1,7 +1,9 @@
+
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { login } from './authService'
 import { useAuth } from './useAuth'
+import { getRoleHome } from './roleRedirect'
 
 export function useLogin() {
   const { signIn } = useAuth()
@@ -11,7 +13,7 @@ export function useLogin() {
     mutationFn: login,
     onSuccess: (data) => {
       signIn(data.token, data.user)
-      navigate('/dashboard', { replace: true })
+      navigate(getRoleHome(data.user.role), { replace: true })
     },
   })
 }

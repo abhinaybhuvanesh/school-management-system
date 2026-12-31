@@ -44,13 +44,13 @@ const workflow = [
     number: '01',
     title: 'Application submitted',
     description:
-      'A school or college submits its institution registration request for review.',
+      'A school submits its institution registration request for review.',
   },
   {
     number: '02',
     title: 'Application reviewed',
     description:
-      'A Saanvika platform administrator examines the submitted information.',
+      'A School Management System platform administrator examines the submitted information.',
   },
   {
     number: '03',
@@ -104,7 +104,7 @@ function Eyebrow({
 
 export default function LandingPage() {
   useEffect(() => {
-    document.title = 'Saanvika Software Solutions | Education Administration'
+    document.title = 'School Management System  | Education Administration'
   }, [])
 
   return (
@@ -123,20 +123,20 @@ export default function LandingPage() {
         >
           <Link
             to="/"
-            aria-label="Saanvika Software Solutions home"
+            aria-label="School Management System  home"
             className={`flex items-center gap-3 ${focusRing}`}
           >
             <img
-              src="/saanvika-logo.png"
+              src="/school-management-logo.svg"
               alt=""
               width="36"
               height="36"
               className="h-8 w-auto object-contain"
             />
             <span className="text-[14.5px] font-semibold tracking-[-0.01em]">
-              Saanvika
+              School Management System
               <span className="ml-1.5 font-normal text-[#64748B]">
-                Software Solutions
+
               </span>
             </span>
           </Link>
@@ -158,11 +158,18 @@ export default function LandingPage() {
               Capabilities
             </a>
             <Link
-              to="/login"
-              className={`${btn} ${btnPrimary} ml-2 ${focusRing}`}
-            >
-              Admin sign in
-            </Link>
+  to="/school/login"
+  className={`${btn} ${btnSecondary} ${focusRing}`}
+>
+  School login
+</Link>
+
+<Link
+  to="/login"
+  className={`${btn} ${btnPrimary} ml-2 ${focusRing}`}
+>
+  Admin sign in
+</Link>
           </nav>
         </div>
       </header>
@@ -181,7 +188,7 @@ export default function LandingPage() {
               </h1>
 
               <p className="mt-6 max-w-[540px] text-[15.5px] leading-[1.7] text-[#3D4A58]">
-                Saanvika provides a central administrative workspace for
+                School Management System provides a central administrative workspace for
                 institution registration, organisation records, branch
                 management and platform access. It helps administrators
                 coordinate these responsibilities while keeping institution
@@ -201,6 +208,12 @@ export default function LandingPage() {
                 >
                   Register your institution
                 </Link>
+                <Link
+  to="/school/login"
+  className={`${btn} ${btnSecondary} px-5 py-3 ${focusRing}`}
+>
+  School Admin sign in
+</Link>
               </div>
 
               <p className="mt-7 max-w-[480px] text-[12.5px] leading-6 text-[#64748B]">
@@ -275,7 +288,7 @@ export default function LandingPage() {
                 Managing an institution network involves more than storing
                 records. Administrators need to review applications, maintain
                 branch structures and oversee authorised platform access.
-                Saanvika brings these responsibilities into one administrative
+                School Management System brings these responsibilities into one administrative
                 workspace.
               </p>
             </div>
@@ -398,13 +411,13 @@ export default function LandingPage() {
               </p>
             </div>
 
-            <div className="mt-14 grid gap-6 md:grid-cols-2">
+           <div className="mt-14 grid gap-6 md:grid-cols-3">
               <article
                 className={`${cardQuiet} flex flex-col border border-[#E2E8F0] border-t-4 border-t-[#1565C0] bg-white p-7 sm:p-8`}
               >
                 <Eyebrow tone="muted">Platform administration</Eyebrow>
                 <h3 className="mt-4 text-[20px] font-semibold tracking-[-0.018em] text-[#0F1A2A]">
-                  Saanvika administrators
+                  School Management System administrators
                 </h3>
                 <p className="mt-3 flex-1 text-[13.5px] leading-[1.65] text-[#64748B]">
                   Manage institution registration requests, organisation and
@@ -425,7 +438,7 @@ export default function LandingPage() {
               >
                 <Eyebrow tone="muted">Institution onboarding</Eyebrow>
                 <h3 className="mt-4 text-[20px] font-semibold tracking-[-0.018em] text-[#0F1A2A]">
-                  Register a school or college
+                  Register a school
                 </h3>
                 <p className="mt-3 flex-1 text-[13.5px] leading-[1.65] text-[#64748B]">
                   Submit your institution details to begin the application
@@ -440,6 +453,29 @@ export default function LandingPage() {
                   </Link>
                 </div>
               </article>
+              <article
+  className={`${cardQuiet} flex flex-col border border-[#E2E8F0] border-t-4 border-t-[#1565C0] bg-white p-7 sm:p-8`}
+>
+  <Eyebrow tone="muted">Institution administration</Eyebrow>
+
+  <h3 className="mt-4 text-[20px] font-semibold tracking-[-0.018em] text-[#0F1A2A]">
+    School administrators
+  </h3>
+
+  <p className="mt-3 flex-1 text-[13.5px] leading-[1.65] text-[#64748B]">
+    Access your institution workspace to manage academic,
+    student and administrative operations.
+  </p>
+
+  <div className="mt-7">
+    <Link
+      to="/school/login"
+      className={`${btn} ${btnPrimary} ${focusRing}`}
+    >
+      School Admin sign in
+    </Link>
+  </div>
+</article>
             </div>
           </div>
         </section>
@@ -451,14 +487,14 @@ export default function LandingPage() {
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
             <div className="flex items-center gap-3">
               <img
-                src="/saanvika-logo.png"
+                src="/school-management-logo.svg"
                 alt=""
                 width="32"
                 height="32"
                 className="h-8 w-auto object-contain"
               />
               <p className="text-[13.5px] font-semibold tracking-[-0.005em] whitespace-nowrap">
-                Saanvika Software Solutions
+                School Management System
               </p>
             </div>
 
@@ -481,7 +517,7 @@ export default function LandingPage() {
             </nav>
 
             <p className="text-[12.5px] text-[#64748B] whitespace-nowrap">
-              &copy; {new Date().getFullYear()} Saanvika Software Solutions.
+              &copy; {new Date().getFullYear()} School Management System .
             </p>
           </div>
         </div>

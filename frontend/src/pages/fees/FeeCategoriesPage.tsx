@@ -1,10 +1,8 @@
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isAxiosError } from 'axios'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../../lib/axios'
-import { getFeeCategories } from '../../features/fees/feeService'
+import { createFeeCategory, getFeeCategories } from '../../features/fees/feeService'
 
 const suggestedCategories = [
   'Admission Fee',
@@ -34,12 +32,7 @@ export default function FeeCategoriesPage() {
   })
 
   const createCategory = useMutation({
-    mutationFn: async (categoryName: string) => {
-      const response = await api.post('/fees/categories', {
-        name: categoryName,
-      })
-      return response.data
-    },
+    mutationFn: createFeeCategory,
     onSuccess: async () => {
       setName('')
       setError('')
@@ -50,11 +43,7 @@ export default function FeeCategoriesPage() {
     },
     onError: (err: unknown) => {
       setMessage('')
-      setError(
-        isAxiosError(err)
-          ? err.response?.data?.message ?? 'Could not create category.'
-          : 'Something went wrong. Please try again.',
-      )
+      setError(err instanceof Error ? err.message : 'Could not create category.')
     },
   })
 

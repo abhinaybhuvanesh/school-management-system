@@ -16,7 +16,15 @@ export const createFeeCategorySchema = z.object({
 export const createPaymentSchema = z.object({
   feeId: z.string().uuid(),
   amount: z.number().positive(),
-  paymentDate: z.coerce.date()
+  paymentDate: z.coerce.date(),
+  method: z.enum([
+    "UPI",
+    "BANK_TRANSFER",
+    "CASH",
+    "CARD",
+    "CHEQUE"
+  ]),
+  referenceNumber: z.string().trim().optional()
 });
 
 export const collectionReportQuerySchema = z.object({
@@ -47,4 +55,20 @@ export const classFeeReportParamsSchema = z.object({
 
 export const studentFeeHistoryParamsSchema = z.object({
   studentId: z.string().uuid()
+});
+
+export const razorpayOrderSchema = z.object({
+  feeId: z.string().uuid(),
+  amount: z.number()
+    .positive()
+    .refine(
+      (value) => Number.isInteger(value * 100),
+      "Amount can have a maximum of 2 decimal places"
+    )
+});
+
+export const razorpayVerificationSchema = z.object({
+  razorpay_order_id: z.string().trim().min(1),
+  razorpay_payment_id: z.string().trim().min(1),
+  razorpay_signature: z.string().regex(/^[a-fA-F0-9]{64}$/)
 });

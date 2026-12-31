@@ -18,22 +18,11 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import Sidebar from '../components/layout/Sidebar'
 import Topbar from '../components/layout/Topbar'
-import { api } from '../lib/axios'
+import { getPlatformSettings, savePlatformSettings } from '../lib/platformDemoData'
 
-interface Settings {
-  id: string
-  companyName: string
-  supportEmail: string
-  supportPhone: string
-  timezone: string
-  createdAt: string
-  updatedAt: string
-}
 
-interface SettingsResponse {
-  success: boolean
-  data: Settings
-}
+
+
 
 interface SettingsForm {
   companyName: string
@@ -184,10 +173,7 @@ export default function SettingsPage() {
     refetch,
   } = useQuery({
     queryKey: ['settings'],
-    queryFn: async () => {
-      const response = await api.get<SettingsResponse>('/settings')
-      return response.data.data
-    },
+    queryFn: async () => getPlatformSettings(),
   })
 
   useEffect(() => {
@@ -202,14 +188,7 @@ export default function SettingsPage() {
   }, [data])
 
   const updateSettings = useMutation({
-    mutationFn: async (values: SettingsForm) => {
-      const response = await api.put<SettingsResponse>(
-        '/settings',
-        values,
-      )
-
-      return response.data.data
-    },
+    mutationFn: async (values: SettingsForm) => savePlatformSettings(values),
 
     onSuccess: async (updatedSettings) => {
       queryClient.setQueryData(['settings'], updatedSettings)
@@ -397,8 +376,8 @@ export default function SettingsPage() {
                         </h2>
 
                         <p className="mt-1 text-sm leading-5 text-slate-500">
-                          Update the details used across Saanvika.
-                          Changes are saved to the backend.
+                          Update the details used across School Management System.
+                          Changes are saved in this browser's demo data.
                         </p>
                       </div>
                     </div>
@@ -558,7 +537,7 @@ export default function SettingsPage() {
                   </section>
 
                   <p className="mt-4 pb-3 text-xs leading-5 text-slate-400">
-                    Settings are loaded and saved through the Saanvika
+                    Settings are loaded and saved through the School Management System
                     backend. Only the configuration fields exposed by this
                     page can be changed here.
                   </p>

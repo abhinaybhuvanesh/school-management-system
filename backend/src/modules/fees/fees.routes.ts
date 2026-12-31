@@ -1,4 +1,7 @@
+
 import { Router } from "express";
+import { authorize } from "../../middleware/authorize.middleware.js";
+
 import {
   createFee,
   getFees,
@@ -13,29 +16,166 @@ import {
   getStudentFeeHistory,
   getClassFeeReport,
   getPendingFeesReport,
-  exportFees
+  exportFees,
+  getMyFeesController,
+  createRazorpayPaymentOrder,
+  verifyRazorpayPaymentController,
 } from "./fees.controller.js";
 
 const router = Router();
 
-router.post("/", createFee);
-router.get("/", getFees);
+/* =========================================================
+   ROLE-BASED ACCESS
+   ========================================================= */
 
-router.get("/categories", getFeeCategories);
-router.post("/categories", createFeeCategory);
+// School fee administration.
+const feeAdmin = authorize(
+  "SUPER_ADMIN",
+  "BRANCH_ADMIN",
+);
 
-router.post("/payments", createPayment);
+// Personal fee access for parents and students.
+const feePayer = authorize(
+  "PARENT",
+  "STUDENT",
+);
 
-router.get("/reports/collection", getCollectionReport);
-router.get("/reports/paid", getPaidFeesReport);
-router.get("/reports/student/:studentId", getStudentFeeHistory);
-router.get("/reports/class/:className", getClassFeeReport);
-router.get("/reports/pending", getPendingFeesReport);
+// Online payments can be initiated by both administrators
+// and parents/students.
+// Actual fee ownership, branch and organization checks
+// are performed inside razorpay.service.ts.
+const feeOnlinePayment = authorize(
+  "PARENT",
+  "STUDENT",
+  "SUPER_ADMIN",
+  "BRANCH_ADMIN",
+);
 
-router.get("/export", exportFees);
+/* =========================================================
+   PARENT / STUDENT FEES
+   ========================================================= */
 
-router.get("/:feeId/payments", getPaymentHistory);
-router.get("/:id/status", getFeeStatus);
-router.get("/:id", getFeeById);
+// View personal outstanding fees.
+router.get(
+  "/my",
+  feePayer,
+  getMyFeesController,
+);
+
+/* =========================================================
+   RAZORPAY ONLINE PAYMENTS
+   ========================================================= */
+
+// Create Razorpay order.
+router.post(
+  "/payments/razorpay/orders",
+  feeOnlinePayment,
+  createRazorpayPaymentOrder,
+);
+
+// Verify Razorpay payment.
+router.post(
+  "/payments/razorpay/verify",
+  feeOnlinePayment,
+  verifyRazorpayPaymentController,
+);
+
+/* =========================================================
+   FEE MANAGEMENT
+   ========================================================= */
+
+// Fee listing and management.
+router.get(
+  "/",
+  feeAdmin,
+  getFees,
+);
+
+router.get(
+  "/categories",
+  feeAdmin,
+  getFeeCategories,
+);
+
+router.post(
+  "/categories",
+  feeAdmin,
+  createFeeCategory,
+);
+
+router.post(
+  "/",
+  feeAdmin,
+  createFee,
+);
+
+// Manual payment recording remains unchanged.
+router.post(
+  "/payments",
+  feeAdmin,
+  createPayment,
+);
+
+/* =========================================================
+   FEE REPORTS
+   ========================================================= */
+
+router.get(
+  "/reports/collection",
+  feeAdmin,
+  getCollectionReport,
+);
+
+router.get(
+  "/reports/paid",
+  feeAdmin,
+  getPaidFeesReport,
+);
+
+router.get(
+  "/reports/student/:studentId",
+  feeAdmin,
+  getStudentFeeHistory,
+);
+
+router.get(
+  "/reports/class/:className",
+  feeAdmin,
+  getClassFeeReport,
+);
+
+router.get(
+  "/reports/pending",
+  feeAdmin,
+  getPendingFeesReport,
+);
+
+router.get(
+  "/export",
+  feeAdmin,
+  exportFees,
+);
+
+/* =========================================================
+   INDIVIDUAL FEE DETAILS
+   ========================================================= */
+
+router.get(
+  "/:feeId/payments",
+  feeAdmin,
+  getPaymentHistory,
+);
+
+router.get(
+  "/:id/status",
+  feeAdmin,
+  getFeeStatus,
+);
+
+router.get(
+  "/:id",
+  feeAdmin,
+  getFeeById,
+);
 
 export default router;

@@ -2,32 +2,13 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import Sidebar from '../components/layout/Sidebar'
 import Topbar from '../components/layout/Topbar'
-import { api } from '../lib/axios'
+import { getBranches } from '../lib/platformDemoData'
 
-interface Organization {
-  id: string
-  name: string
-}
 
-interface Branch {
-  id: string
-  name: string
-  code: string
-  organizationId: string
-  createdAt: string
-  updatedAt: string
-  organization: Organization
-  _count: {
-    users: number
-    students: number
-    fees: number
-  }
-}
 
-interface BranchesResponse {
-  success: boolean
-  data: Branch[]
-}
+
+
+
 
 export default function BranchesPage() {
   const [search, setSearch] = useState('')
@@ -40,10 +21,7 @@ export default function BranchesPage() {
     isFetching,
   } = useQuery({
     queryKey: ['branches'],
-    queryFn: async () => {
-      const response = await api.get<BranchesResponse>('/branches')
-      return response.data
-    },
+    queryFn: async () => ({ success: true, data: getBranches() }),
   })
 
   const branches = data?.data ?? []
@@ -72,10 +50,6 @@ export default function BranchesPage() {
     0,
   )
 
-  const totalFees = branches.reduce(
-    (total, branch) => total + (branch._count?.fees ?? 0),
-    0,
-  )
 
   return (
     <div className="min-h-screen bg-[#F5F7FB] text-slate-900">
@@ -100,7 +74,7 @@ export default function BranchesPage() {
 
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
                     View branches registered under institutions on the
-                    Saanvika platform.
+                    School Management System platform.
                   </p>
                 </div>
 

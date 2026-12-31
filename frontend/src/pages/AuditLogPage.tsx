@@ -60,7 +60,7 @@ export default function AuditLogPage() {
 
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
                     Review administrative activity and track important
-                    changes across the Saanvika platform.
+                    changes across the School Management System platform.
                   </p>
                 </div>
 

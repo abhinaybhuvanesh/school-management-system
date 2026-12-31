@@ -30,13 +30,13 @@ export default function Sidebar() {
       <div className="relative z-10 border-b border-white/15 px-5 py-5">
         <Link to="/dashboard" className="flex items-center gap-3">
           <img
-            src="/saanvika-logo.png"
-            alt="Saanvika Software Solutions"
+            src="/school-management-logo.svg"
+            alt="School Management System "
             className="h-10 w-10 shrink-0 object-contain"
           />
 
           <span className="text-base font-semibold leading-6 tracking-tight text-white">
-            Saanvika Software Solutions
+            School Management System
           </span>
         </Link>
 
@@ -73,7 +73,7 @@ export default function Sidebar() {
       {/* Footer */}
       <div className="relative z-10 border-t border-white/15 px-5 py-5">
         <p className="text-xs font-medium text-white">
-          Saanvika Software Solutions
+          School Management System
         </p>
         <p className="mt-1 text-xs text-blue-200">
           Platform Administration

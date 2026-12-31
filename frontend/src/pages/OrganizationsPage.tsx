@@ -3,22 +3,11 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import Sidebar from '../components/layout/Sidebar'
 import Topbar from '../components/layout/Topbar'
-import { api } from '../lib/axios'
+import { getDemoOrganizations } from '../lib/platformDemoStore'
 
-interface Organization {
-  id: string
-  name: string
-  createdAt: string
-  updatedAt: string
-  _count: {
-    branches: number
-  }
-}
 
-interface OrganizationsResponse {
-  success: boolean
-  data: Organization[]
-}
+
+
 
 export default function OrganizationsPage() {
   const [search, setSearch] = useState('')
@@ -32,9 +21,7 @@ export default function OrganizationsPage() {
   } = useQuery({
     queryKey: ['organizations'],
     queryFn: async () => {
-      const response =
-        await api.get<OrganizationsResponse>('/organizations')
-      return response.data
+      return { success: true, data: getDemoOrganizations() }
     },
   })
 
@@ -80,8 +67,8 @@ export default function OrganizationsPage() {
                   </h1>
 
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                    View approved schools and colleges registered on
-                    the Saanvika platform.
+                    View approved schools registered on
+                    the School Management System platform.
                   </p>
                 </div>
 
@@ -348,7 +335,7 @@ export default function OrganizationsPage() {
 
               <p className="mt-4 text-xs leading-5 text-slate-500">
                 Organization and branch totals are based on the records
-                returned by the platform API.
+                saved in this browser.
               </p>
             </div>
           </main>

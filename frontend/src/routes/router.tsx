@@ -1,35 +1,58 @@
 
 import { createBrowserRouter, Navigate } from 'react-router-dom'
-import SaanvikaLoginPage from '../features/auth/SaanvikaLoginPage'
-import CollegeLoginPlaceholder from '../pages/CollegeLoginPlaceholder'
+
+
+import SchoolLoginPage from '../features/auth/SchoolLoginPage'
+import AdminLoginPage from '../features/auth/AdminLoginPage'
+
 import DashboardPage from '../pages/DashboardPage'
 import LandingPage from '../pages/LandingPage'
 import InstitutionRegistrationPage from '../pages/InstitutionRegistrationPage'
 import PrivacyPolicyPage from '../pages/PrivacyPolicyPage'
 import TermsPage from '../pages/TermsPage'
+
 import ProtectedRoute from './ProtectedRoute'
 import RoleProtectedRoute from './RoleProtectedRoute'
+
 import OrganizationsPage from '../pages/OrganizationsPage'
 import BranchesPage from '../pages/BranchesPage'
 import UsersRolesPage from '../pages/UsersRolesPage'
 import ReportsPage from '../pages/ReportsPage'
 import SettingsPage from '../pages/SettingsPage'
+import InstitutionRequestsPage from '../pages/InstitutionRequestsPage'
+import AuditLogPage from '../pages/AuditLogPage'
+
 import SchoolDashboardLayout from '../layouts/SchoolDashboardLayout'
-import SchoolDashboardPage from '../pages/SchoolDashboardPage'
 import SchoolFeesPage from '../pages/SchoolFeesPage'
 import FeeDetailsPage from '../pages/fees/FeeDetailsPage'
 import CreateFeePage from '../pages/fees/CreateFeePage'
 import FeesReportsPage from '../pages/fees/FeesReportsPage'
 import FeeCategoriesPage from '../pages/fees/FeeCategoriesPage'
 import MyFeesPage from '../pages/fees/MyFeesPage'
-import InstitutionRequestsPage from '../pages/InstitutionRequestsPage'
-import AuditLogPage from '../pages/AuditLogPage'
+
 import StudentList from '../pages/students/StudentList'
 import StudentDetailsPage from '../pages/students/StudentDetailsPage'
 import StudentEditPage from '../pages/students/StudentEditPage'
+import TeacherList from '../pages/TeacherList'
+
 import TransportPage from '../pages/TransportPage'
+import LibraryPage from '../pages/LibraryPage'
+import BranchAdminDashboard from '../pages/BranchAdminDashboard'
+import NoticesPage from '../pages/NoticesPage'
+import ActivitiesPage from '../pages/ActivitiesPage'
+import ExaminationsPage from '../pages/ExaminationsPage'
+import TimetablePage from '../pages/TimetablePage'
+import SchoolReportsPage from '../pages/SchoolReportsPage'
+import AttendancePage from '../pages/AttendancePage'
+
+import AcademicsDashboardPage from '../pages/academics/AcademicsDashboardPage'
+import AcademicYearsPage from '../pages/academics/academic-years/AcademicYearsPage'
+import AcademicYearForm from '../pages/academics/academic-years/AcademicYearForm'
+
+import { OrganizationProvider } from '../features/organizations/OrganizationContext'
 
 export const router = createBrowserRouter([
+  // Public pages
   {
     path: '/',
     element: <LandingPage />,
@@ -38,14 +61,18 @@ export const router = createBrowserRouter([
     path: '/register-institution',
     element: <InstitutionRegistrationPage />,
   },
+
+  // Separate login pages
   {
     path: '/login',
-    element: <SaanvikaLoginPage />,
+    element: <AdminLoginPage />,
   },
   {
-    path: '/college/login',
-    element: <CollegeLoginPlaceholder />,
+    path: '/school/login',
+    element: <SchoolLoginPage />,
   },
+
+  // Public information pages
   {
     path: '/privacy',
     element: <PrivacyPolicyPage />,
@@ -54,6 +81,8 @@ export const router = createBrowserRouter([
     path: '/terms',
     element: <TermsPage />,
   },
+
+  // Protected application pages
   {
     element: <ProtectedRoute />,
     children: [
@@ -90,11 +119,9 @@ export const router = createBrowserRouter([
         element: <AuditLogPage />,
       },
 
-      // Student and parent fee portal
+      // Student and parent pages
       {
-        element: (
-          <RoleProtectedRoute allowedRoles={['STUDENT', 'PARENT']} />
-        ),
+        element: <RoleProtectedRoute allowedRoles={['STUDENT', 'PARENT']} />,
         children: [
           {
             path: '/my-fees',
@@ -103,13 +130,17 @@ export const router = createBrowserRouter([
         ],
       },
 
-      // Existing school administration routes
+      // School dashboard and institution modules
       {
-        element: <SchoolDashboardLayout />,
+        element: (
+          <OrganizationProvider>
+            <SchoolDashboardLayout />
+          </OrganizationProvider>
+        ),
         children: [
           {
             path: '/school/dashboard',
-            element: <SchoolDashboardPage />,
+            element: <BranchAdminDashboard />,
           },
           {
             path: '/school/fees',
@@ -132,6 +163,10 @@ export const router = createBrowserRouter([
             element: <FeeDetailsPage />,
           },
           {
+            path: '/school/teachers',
+            element: <TeacherList />,
+          },
+          {
             path: '/school/students',
             element: <StudentList />,
           },
@@ -144,13 +179,59 @@ export const router = createBrowserRouter([
             element: <StudentEditPage />,
           },
           {
+            path: '/school/attendance',
+            element: <AttendancePage />,
+          },
+          {
+            path: '/school/examinations',
+            element: <ExaminationsPage />,
+          },
+          {
+            path: '/school/timetable',
+            element: <TimetablePage />,
+          },
+          {
+            path: '/school/reports',
+            element: <SchoolReportsPage />,
+          },
+          {
             path: '/school/transport',
             element: <TransportPage />,
+          },
+          {
+            path: '/school/library',
+            element: <LibraryPage />,
+          },
+          {
+            path: '/school/notices',
+            element: <NoticesPage />,
+          },
+          {
+            path: '/school/activities',
+            element: <ActivitiesPage />,
+          },
+          {
+            path: '/school/academics',
+            element: <AcademicsDashboardPage />,
+          },
+          {
+            path: '/school/academics/academic-years',
+            element: <AcademicYearsPage />,
+          },
+          {
+            path: '/school/academics/academic-years/create',
+            element: <AcademicYearForm />,
+          },
+          {
+            path: '/school/academics/academic-years/:id/edit',
+            element: <AcademicYearForm />,
           },
         ],
       },
     ],
   },
+
+  // Fallback
   {
     path: '*',
     element: <Navigate to="/login" replace />,

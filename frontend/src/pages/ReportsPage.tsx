@@ -18,45 +18,13 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import Sidebar from '../components/layout/Sidebar'
 import Topbar from '../components/layout/Topbar'
-import { api } from '../lib/axios'
+import { getPlatformReport } from '../lib/platformDemoData'
 
-interface OrganizationReport {
-  id: string
-  name: string
-  createdAt: string
-  _count: {
-    branches: number
-  }
-}
 
-interface BranchReport {
-  id: string
-  name: string
-  code: string
-  organizationId: string
-  createdAt: string
-  organization: {
-    id: string
-    name: string
-  }
-  _count: {
-    users: number
-    students: number
-  }
-}
 
-interface ReportsResponse {
-  success: boolean
-  data: {
-    summary: {
-      organizations: number
-      branches: number
-      users: number
-    }
-    organizations: OrganizationReport[]
-    branches: BranchReport[]
-  }
-}
+
+
+
 
 function formatDate(value?: string) {
   if (!value) return '—'
@@ -133,10 +101,7 @@ export default function ReportsPage() {
     refetch,
   } = useQuery({
     queryKey: ['reports'],
-    queryFn: async () => {
-      const response = await api.get<ReportsResponse>('/reports')
-      return response.data
-    },
+    queryFn: async () => getPlatformReport(),
   })
 
   const report = data?.data
@@ -207,7 +172,7 @@ export default function ReportsPage() {
 
     XLSX.writeFile(
       workbook,
-      'saanvika-platform-report.xlsx',
+      'school-management-report.xlsx',
     )
   }
 
@@ -220,7 +185,7 @@ export default function ReportsPage() {
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(19)
     doc.setTextColor(15, 23, 42)
-    doc.text('Saanvika Platform Report', 14, 20)
+    doc.text('School Management System Platform Report', 14, 20)
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9)
@@ -326,7 +291,7 @@ export default function ReportsPage() {
       },
     })
 
-    doc.save('saanvika-platform-report.pdf')
+    doc.save('school-management-report.pdf')
   }
 
   return (
@@ -735,7 +700,7 @@ export default function ReportsPage() {
                   </div>
 
                   <p className="mt-4 pb-3 text-xs leading-5 text-slate-400">
-                    Report totals and records are provided by the Saanvika
+                    Report totals and records are provided by the School Management System
                     backend. This page does not modify platform data.
                   </p>
                 </>

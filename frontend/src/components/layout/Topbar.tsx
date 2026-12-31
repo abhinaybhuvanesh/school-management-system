@@ -14,7 +14,7 @@ export default function Topbar() {
   return (
     <header className="flex min-h-16 items-center justify-between border-b border-slate-200 bg-white px-5 sm:px-8">
       <p className="text-sm font-medium text-slate-500">
-        Saanvika Software Solutions
+        School Management System
       </p>
 
       <div className="flex items-center gap-4">

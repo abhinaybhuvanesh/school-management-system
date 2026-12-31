@@ -150,13 +150,13 @@ export default function CreateFeePage() {
           <button
             type="button"
             onClick={() => navigate('/school/fees')}
-            className="text-sm font-medium text-teal-700 hover:text-teal-800"
+            className="text-sm font-medium text-blue-700 hover:text-blue-800"
           >
             ← Back to Fees
           </button>
         </div>
 
-        <p className="text-sm font-medium text-teal-700">
+        <p className="text-sm font-medium text-blue-700">
           Fees Management
         </p>
 
@@ -211,7 +211,7 @@ export default function CreateFeePage() {
                   onChange={(event) =>
                     handleStudentChange(event.target.value)
                   }
-                  className="w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-600"
+                  className="w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-600"
                 >
                   <option value="">Select student</option>
 
@@ -239,7 +239,7 @@ export default function CreateFeePage() {
                   onChange={(event) =>
                     setCategoryId(event.target.value)
                   }
-                  className="w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-600"
+                  className="w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-600"
                 >
                   <option value="">Select fee category</option>
 
@@ -326,7 +326,7 @@ export default function CreateFeePage() {
                     setAmount(event.target.value)
                   }
                   placeholder="Enter amount"
-                  className="w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-600"
+                  className="w-full border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-600"
                 />
               </div>
 
@@ -377,7 +377,7 @@ export default function CreateFeePage() {
                 isLoading ||
                 isLookupError
               }
-              className="bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {createFeeMutation.isPending
                 ? 'Creating...'

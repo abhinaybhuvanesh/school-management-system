@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { transportService } from '../features/transport/transportService'
 import {
   Bus,
   MapPin,
@@ -7,7 +8,6 @@ import {
   Search,
   Plus,
   X,
-  Route as RouteIcon,
   CalendarDays,
 } from 'lucide-react'
 
@@ -107,14 +107,69 @@ const assignmentColumns = [
 ]
 
 export default function TransportPage() {
+  const [dashboard, setDashboard] = useState({
+    totalVehicles: 0,
+    totalRoutes: 0,
+    totalDrivers: 0,
+    assignedStudents: 0,
+  })
+
+  const [dashboardLoading, setDashboardLoading] = useState(true)
+  const [dashboardError, setDashboardError] = useState('')
+
+  const [transportRoutes, setTransportRoutes] = useState<any[]>([])
+  const [transportVehicles, setTransportVehicles] = useState<any[]>([])
+  const [transportAssignments, setTransportAssignments] = useState<any[]>([])
+
+  const [listsLoading, setListsLoading] = useState(true)
+  const [listsError, setListsError] = useState('')
+
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setDashboardLoading(true)
+      setListsLoading(true)
+      try {
+        const [dash, routes, vehicles, assignments] = await Promise.all([
+          transportService.getDashboard(),
+          transportService.getRoutes(),
+          transportService.getVehicles(),
+          transportService.getStudentAssignments(),
+        ])
+        if (cancelled) return
+        setDashboard(dash.data.data)
+        setTransportRoutes(routes.data.data)
+        setTransportVehicles(vehicles.data.data)
+        setTransportAssignments(assignments.data.data)
+        setDashboardError('')
+        setListsError('')
+      } catch {
+        if (!cancelled) {
+          setDashboardError('Unable to load local transport demo data.')
+          setListsError('Unable to load local transport demo data.')
+        }
+      } finally {
+        if (!cancelled) {
+          setDashboardLoading(false)
+          setListsLoading(false)
+        }
+      }
+    }
+    void load()
+    return () => { cancelled = true }
+  }, [])
+
   const [activeTab, setActiveTab] = useState<TransportTab>('Overview')
   const [search, setSearch] = useState('')
+
   const [showRouteForm, setShowRouteForm] = useState(false)
   const [showVehicleForm, setShowVehicleForm] = useState(false)
   const [showAssignmentForm, setShowAssignmentForm] = useState(false)
 
   const [routeForm, setRouteForm] = useState<RouteForm>(emptyRoute)
   const [vehicleForm, setVehicleForm] = useState<VehicleForm>(emptyVehicle)
+
   const [assignmentForm, setAssignmentForm] =
     useState<AssignmentForm>(emptyAssignment)
 
@@ -145,88 +200,114 @@ export default function TransportPage() {
     setShowAssignmentForm(true)
   }
 
-  function handleRouteSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setFormMessage(
-      'The form is valid, but route saving is not connected yet. No data has been saved.',
-    )
+
+  async function refreshTransport() {
+    const [dash, routes, vehicles, assignments] = await Promise.all([
+      transportService.getDashboard(),
+      transportService.getRoutes(),
+      transportService.getVehicles(),
+      transportService.getStudentAssignments(),
+    ])
+    setDashboard(dash.data.data)
+    setTransportRoutes(routes.data.data)
+    setTransportVehicles(vehicles.data.data)
+    setTransportAssignments(assignments.data.data)
   }
 
-  function handleVehicleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleRouteSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setFormMessage(
-      'The form is valid, but vehicle saving is not connected yet. No data has been saved.',
-    )
+    try {
+      await transportService.createRoute({
+        branchId: '11111111-1111-4111-8111-111111111111',
+        routeName: routeForm.name.trim(),
+        routeCode: routeForm.code.trim(),
+        startingPoint: routeForm.startPoint.trim(),
+        destination: routeForm.destination.trim(),
+        stops: routeForm.stops.split('\n').map(value => value.trim()).filter(Boolean),
+        pickupTime: routeForm.pickupTime,
+        dropTime: routeForm.dropTime,
+      })
+      await refreshTransport()
+      setRouteForm(emptyRoute)
+      setShowRouteForm(false)
+      setFormMessage('Route saved successfully.')
+    } catch (error) {
+      setFormMessage(error instanceof Error ? error.message : 'Could not save route.')
+    }
   }
 
-  function handleAssignmentSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleVehicleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    try {
+      await transportService.createVehicle({
+        branchId: '11111111-1111-4111-8111-111111111111',
+        registrationNumber: vehicleForm.registrationNumber.trim().toUpperCase(),
+        vehicleType: vehicleForm.vehicleType,
+        seatingCapacity: Number(vehicleForm.capacity),
+        driverName: vehicleForm.driverName.trim(),
+        driverPhone: vehicleForm.driverPhone.trim(),
+        routeCode: vehicleForm.routeCode.trim(),
+        status: vehicleForm.status,
+      })
+      await refreshTransport()
+      setVehicleForm(emptyVehicle)
+      setShowVehicleForm(false)
+      setFormMessage('Vehicle saved successfully.')
+    } catch (error) {
+      setFormMessage(error instanceof Error ? error.message : 'Could not save vehicle.')
+    }
+  }
 
-    if (
-      assignmentForm.startDate &&
-      assignmentForm.endDate &&
-      assignmentForm.endDate < assignmentForm.startDate
-    ) {
+  async function handleAssignmentSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (assignmentForm.endDate && assignmentForm.endDate < assignmentForm.startDate) {
       setFormMessage('End date must be on or after the start date.')
       return
     }
-
-    setFormMessage(
-      'The form is valid, but assignment saving is not connected yet. No data has been saved.',
-    )
+    if (!transportRoutes.some(route => route.routeCode === assignmentForm.routeCode)) {
+      setFormMessage('Please enter an existing route code.')
+      return
+    }
+    if (!transportVehicles.some(vehicle => vehicle.registrationNumber === assignmentForm.vehicleNumber.toUpperCase())) {
+      setFormMessage('Please enter an existing vehicle registration number.')
+      return
+    }
+    try {
+      await transportService.createStudentAssignment({
+        ...assignmentForm,
+        vehicleNumber: assignmentForm.vehicleNumber.toUpperCase(),
+      })
+      await refreshTransport()
+      setAssignmentForm(emptyAssignment)
+      setShowAssignmentForm(false)
+      setFormMessage('Student transport assignment saved successfully.')
+    } catch (error) {
+      setFormMessage(error instanceof Error ? error.message : 'Could not save assignment.')
+    }
   }
 
   const primaryButton =
-  'inline-flex h-10 items-center justify-center gap-2 border border-[#1966C5] bg-[#1966C5] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#154A9B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1565C0] disabled:cursor-not-allowed disabled:opacity-60'
+    'inline-flex h-10 items-center justify-center gap-2 border border-[#1966C5] bg-[#1966C5] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#154A9B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1565C0] disabled:cursor-not-allowed disabled:opacity-60'
 
-const inputClass =
-  'h-10 w-full border border-[#D8E4F0] bg-white px-3 text-sm text-[#0F1A2A] outline-none placeholder:text-slate-400 focus:border-[#1565C0] focus:ring-2 focus:ring-[#1565C0]/10'
+  const inputClass =
+    'h-10 w-full border border-[#D8E4F0] bg-white px-3 text-sm text-[#0F1A2A] outline-none placeholder:text-slate-400 focus:border-[#1565C0] focus:ring-2 focus:ring-[#1565C0]/10'
 
-const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
-
-  function renderEmptyState(
-    icon: 'route' | 'vehicle' | 'assignment' | 'overview',
-    title: string,
-    description: string,
-    action?: { label: string; onClick: () => void },
-  ) {
-    return (
-      <div className="flex min-h-64 flex-col items-center justify-center px-6 py-12 text-center">
-        <div className="flex h-12 w-12 items-center justify-center border border-[#D8E4F0] bg-[#F5F9FE] text-[#1565C0]">
-          {icon === 'route' && <MapPin size={22} />}
-          {icon === 'vehicle' && <Bus size={22} />}
-          {icon === 'assignment' && <Users size={22} />}
-          {icon === 'overview' && <RouteIcon size={22} />}
-        </div>
-
-        <h3 className="mt-4 text-sm font-semibold text-slate-900">{title}</h3>
-        <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
-          {description}
-        </p>
-
-        {action && (
-          <button
-            type="button"
-            onClick={action.onClick}
-            className="mt-4 inline-flex h-9 items-center gap-2 border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <Plus size={16} />
-            {action.label}
-          </button>
-        )}
-      </div>
-    )
-  }
+  const labelClass =
+    'mb-1.5 block text-sm font-medium text-[#243247]'
 
   return (
     <main className="min-h-full p-5 sm:p-8">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-[#1565C0]">School Management</p>
+            <p className="text-sm font-medium text-[#1565C0]">
+              School Management
+            </p>
+
             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
               Transport
             </h1>
+
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
               Manage school routes, vehicles, and student transport assignments.
             </p>
@@ -244,6 +325,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
             className={primaryButton}
           >
             <Plus size={17} />
+
             {activeTab === 'Vehicles'
               ? 'Add vehicle'
               : activeTab === 'Assignments'
@@ -278,15 +360,40 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
           </nav>
         </div>
 
+        {dashboardError && (
+          <p
+            role="alert"
+            className="mt-5 border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+          >
+            {dashboardError}
+          </p>
+        )}
+
         <section
           aria-label="Transport summary"
           className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
           {[
-            { label: 'Total routes', icon: MapPin },
-            { label: 'Registered vehicles', icon: Bus },
-            { label: 'Assigned students', icon: Users },
-            { label: 'Active schedules', icon: Clock3 },
+            {
+              label: 'Total routes',
+              icon: MapPin,
+              value: dashboard.totalRoutes,
+            },
+            {
+              label: 'Registered vehicles',
+              icon: Bus,
+              value: dashboard.totalVehicles,
+            },
+            {
+              label: 'Assigned students',
+              icon: Users,
+              value: dashboard.assignedStudents,
+            },
+            {
+              label: 'Total drivers',
+              icon: Clock3,
+              value: dashboard.totalDrivers,
+            },
           ].map((item) => {
             const Icon = item.icon
 
@@ -296,16 +403,25 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                 className="border border-slate-200 bg-white p-5"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-slate-500">{item.label}</span>
+                  <span className="text-sm text-slate-500">
+                    {item.label}
+                  </span>
+
                   <Icon
                     size={19}
                     className="text-[#1565C0]"
                     strokeWidth={1.8}
                   />
                 </div>
-                <p className="mt-4 text-2xl font-semibold text-slate-900">—</p>
+
+                <p className="mt-4 text-2xl font-semibold text-slate-900">
+                  {dashboardLoading ? '…' : item.value}
+                </p>
+
                 <p className="mt-1 text-xs text-slate-400">
-                  Awaiting backend data
+                  {dashboardLoading
+                    ? 'Loading transport data'
+                    : 'From transport records'}
                 </p>
               </article>
             )
@@ -316,8 +432,11 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
           <div className="flex flex-col gap-4 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                {activeTab === 'Overview' ? 'Transport operations' : activeTab}
+                {activeTab === 'Overview'
+                  ? 'Transport operations'
+                  : activeTab}
               </h2>
+
               <p className="mt-1 text-sm text-slate-500">
                 {activeTab === 'Overview'
                   ? 'A central view of routes, vehicles, and student assignments.'
@@ -330,6 +449,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                 size={17}
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
+
               <input
                 type="search"
                 value={search}
@@ -342,14 +462,21 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
           </div>
 
           {showRouteForm && activeTab === 'Routes' ? (
-            <form onSubmit={handleRouteSubmit} className="space-y-5 p-5 sm:p-6">
+            <form
+              onSubmit={handleRouteSubmit}
+              className="space-y-5 p-5 sm:p-6"
+            >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">New route</h3>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    New route
+                  </h3>
+
                   <p className="mt-1 text-sm text-slate-500">
-                    Enter route details. Saving will be enabled after API integration.
+                    Enter route details. Details are saved in this browser demo.
                   </p>
                 </div>
+
                 <button
                   type="button"
                   aria-label="Close route form"
@@ -373,6 +500,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                     <span className={labelClass}>
                       {label} <span className="text-red-600">*</span>
                     </span>
+
                     <input
                       required
                       value={routeForm[field]}
@@ -391,6 +519,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
 
                 <label className="block sm:col-span-2">
                   <span className={labelClass}>Stops, in order</span>
+
                   <textarea
                     value={routeForm.stops}
                     onChange={(event) => {
@@ -408,6 +537,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
 
                 <label className="block">
                   <span className={labelClass}>Pickup time</span>
+
                   <input
                     type="time"
                     value={routeForm.pickupTime}
@@ -424,6 +554,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
 
                 <label className="block">
                   <span className={labelClass}>Drop-off time</span>
+
                   <input
                     type="time"
                     value={routeForm.dropTime}
@@ -456,6 +587,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                 >
                   Cancel
                 </button>
+
                 <button type="submit" className={primaryButton}>
                   Validate details
                 </button>
@@ -471,10 +603,12 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <h3 className="text-sm font-semibold text-slate-900">
                     Register vehicle
                   </h3>
+
                   <p className="mt-1 text-sm text-slate-500">
-                    Enter vehicle details. Saving will be enabled after API integration.
+                    Enter vehicle details. Details are saved in this browser demo.
                   </p>
                 </div>
+
                 <button
                   type="button"
                   aria-label="Close vehicle form"
@@ -490,6 +624,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Registration number <span className="text-red-600">*</span>
                   </span>
+
                   <input
                     required
                     value={vehicleForm.registrationNumber}
@@ -503,8 +638,9 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                     placeholder="e.g. TS09AB1234"
                     className={inputClass}
                   />
+
                   <span className="mt-1 block text-xs text-slate-400">
-                    Uniqueness must be enforced by the backend.
+                    Registration numbers must be unique.
                   </span>
                 </label>
 
@@ -512,6 +648,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Vehicle type <span className="text-red-600">*</span>
                   </span>
+
                   <select
                     required
                     value={vehicleForm.vehicleType}
@@ -535,6 +672,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Seating capacity <span className="text-red-600">*</span>
                   </span>
+
                   <input
                     required
                     type="number"
@@ -556,6 +694,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
 
                 <label className="block">
                   <span className={labelClass}>Driver name</span>
+
                   <input
                     value={vehicleForm.driverName}
                     onChange={(event) => {
@@ -572,6 +711,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
 
                 <label className="block">
                   <span className={labelClass}>Driver phone</span>
+
                   <input
                     type="tel"
                     value={vehicleForm.driverPhone}
@@ -589,6 +729,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
 
                 <label className="block">
                   <span className={labelClass}>Assigned route code</span>
+
                   <input
                     value={vehicleForm.routeCode}
                     onChange={(event) => {
@@ -607,6 +748,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Vehicle status <span className="text-red-600">*</span>
                   </span>
+
                   <select
                     required
                     value={vehicleForm.status}
@@ -643,6 +785,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                 >
                   Cancel
                 </button>
+
                 <button type="submit" className={primaryButton}>
                   Validate details
                 </button>
@@ -658,10 +801,12 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <h3 className="text-sm font-semibold text-slate-900">
                     Assign student to transport
                   </h3>
+
                   <p className="mt-1 text-sm text-slate-500">
-                    Enter the assignment details. Student, route, and vehicle selectors can be connected to real records when the APIs are ready.
+                    Enter the assignment details. Use an existing student ID, route code, and vehicle registration.
                   </p>
                 </div>
+
                 <button
                   type="button"
                   aria-label="Close assignment form"
@@ -677,6 +822,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Student ID <span className="text-red-600">*</span>
                   </span>
+
                   <input
                     required
                     value={assignmentForm.studentId}
@@ -696,6 +842,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Route code <span className="text-red-600">*</span>
                   </span>
+
                   <input
                     required
                     value={assignmentForm.routeCode}
@@ -715,6 +862,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Vehicle registration number <span className="text-red-600">*</span>
                   </span>
+
                   <input
                     required
                     value={assignmentForm.vehicleNumber}
@@ -734,6 +882,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Assignment status <span className="text-red-600">*</span>
                   </span>
+
                   <select
                     required
                     value={assignmentForm.status}
@@ -757,6 +906,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Pickup stop <span className="text-red-600">*</span>
                   </span>
+
                   <input
                     required
                     value={assignmentForm.pickupStop}
@@ -776,6 +926,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Drop-off stop <span className="text-red-600">*</span>
                   </span>
+
                   <input
                     required
                     value={assignmentForm.dropoffStop}
@@ -795,11 +946,13 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                   <span className={labelClass}>
                     Start date <span className="text-red-600">*</span>
                   </span>
+
                   <div className="relative">
                     <CalendarDays
                       size={17}
                       className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                     />
+
                     <input
                       required
                       type="date"
@@ -818,11 +971,13 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
 
                 <label className="block">
                   <span className={labelClass}>End date (optional)</span>
+
                   <div className="relative">
                     <CalendarDays
                       size={17}
                       className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                     />
+
                     <input
                       type="date"
                       min={assignmentForm.startDate || undefined}
@@ -841,7 +996,9 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
               </div>
 
               <div className="border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-600">
-                <strong className="font-medium text-slate-800">Scheduling note:</strong>{' '}
+                <strong className="font-medium text-slate-800">
+                  Scheduling note:
+                </strong>{' '}
                 This form checks that the end date is not before the start date.
                 Overlapping assignments must be checked against existing records by the backend before saving.
               </div>
@@ -863,6 +1020,7 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                 >
                   Cancel
                 </button>
+
                 <button type="submit" className={primaryButton}>
                   Validate assignment
                 </button>
@@ -884,21 +1042,75 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                     ))}
                   </tr>
                 </thead>
+
                 <tbody>
-                  <tr>
-                    <td colSpan={routeColumns.length} className="p-0">
-                      {renderEmptyState(
-                        'route',
-                        search.trim() ? 'No matching routes' : 'No routes to display',
-                        search.trim()
-                          ? 'Try a different search term.'
-                          : 'Routes will appear here when the transport API is connected.',
-                        !search.trim()
-                          ? { label: 'Add route', onClick: openRouteForm }
-                          : undefined,
-                      )}
-                    </td>
-                  </tr>
+                  {listsLoading ? (
+                    <tr>
+                      <td
+                        colSpan={routeColumns.length}
+                        className="p-5 text-sm text-slate-500"
+                      >
+                        Loading routes...
+                      </td>
+                    </tr>
+                  ) : listsError ? (
+                    <tr>
+                      <td
+                        colSpan={routeColumns.length}
+                        className="p-5 text-sm text-red-600"
+                      >
+                        {listsError}
+                      </td>
+                    </tr>
+                  ) : transportRoutes.filter((route) =>
+                      Object.values(route).some((value) =>
+                        String(value ?? '')
+                          .toLowerCase()
+                          .includes(search.toLowerCase()),
+                      ),
+                    ).length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={routeColumns.length}
+                        className="p-5 text-sm text-slate-500"
+                      >
+                        {search.trim()
+                          ? 'No matching routes.'
+                          : 'No routes found.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    transportRoutes
+                      .filter((route) =>
+                        Object.values(route).some((value) =>
+                          String(value ?? '')
+                            .toLowerCase()
+                            .includes(search.toLowerCase()),
+                        ),
+                      )
+                      .map((route) => (
+                        <tr
+                          key={route.id}
+                          className="border-b border-slate-100"
+                        >
+                          {[
+                            route.routeCode,
+                            route.routeName,
+                            route.startingPoint,
+                            route.destination,
+                            '—',
+                            '—',
+                          ].map((value, index) => (
+                            <td
+                              key={index}
+                              className="px-5 py-4 text-sm text-slate-700"
+                            >
+                              {value ?? '—'}
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -918,21 +1130,75 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                     ))}
                   </tr>
                 </thead>
+
                 <tbody>
-                  <tr>
-                    <td colSpan={vehicleColumns.length} className="p-0">
-                      {renderEmptyState(
-                        'vehicle',
-                        search.trim() ? 'No matching vehicles' : 'No vehicles to display',
-                        search.trim()
-                          ? 'Try a different search term.'
-                          : 'Vehicles will appear here when the transport API is connected.',
-                        !search.trim()
-                          ? { label: 'Add vehicle', onClick: openVehicleForm }
-                          : undefined,
-                      )}
-                    </td>
-                  </tr>
+                  {listsLoading ? (
+                    <tr>
+                      <td
+                        colSpan={vehicleColumns.length}
+                        className="p-5 text-sm text-slate-500"
+                      >
+                        Loading vehicles...
+                      </td>
+                    </tr>
+                  ) : listsError ? (
+                    <tr>
+                      <td
+                        colSpan={vehicleColumns.length}
+                        className="p-5 text-sm text-red-600"
+                      >
+                        {listsError}
+                      </td>
+                    </tr>
+                  ) : transportVehicles.filter((vehicle) =>
+                      Object.values(vehicle).some((value) =>
+                        String(value ?? '')
+                          .toLowerCase()
+                          .includes(search.toLowerCase()),
+                      ),
+                    ).length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={vehicleColumns.length}
+                        className="p-5 text-sm text-slate-500"
+                      >
+                        {search.trim()
+                          ? 'No matching vehicles.'
+                          : 'No vehicles found.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    transportVehicles
+                      .filter((vehicle) =>
+                        Object.values(vehicle).some((value) =>
+                          String(value ?? '')
+                            .toLowerCase()
+                            .includes(search.toLowerCase()),
+                        ),
+                      )
+                      .map((vehicle) => (
+                        <tr
+                          key={vehicle.id}
+                          className="border-b border-slate-100"
+                        >
+                          {[
+                            vehicle.registrationNumber,
+                            vehicle.vehicleType,
+                            vehicle.seatingCapacity,
+                            '—',
+                            '—',
+                            vehicle.status,
+                          ].map((value, index) => (
+                            <td
+                              key={index}
+                              className="px-5 py-4 text-sm text-slate-700"
+                            >
+                              {value ?? '—'}
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -952,40 +1218,223 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-[#243247]'
                     ))}
                   </tr>
                 </thead>
+
                 <tbody>
-                  <tr>
-                    <td colSpan={assignmentColumns.length} className="p-0">
-                      {renderEmptyState(
-                        'assignment',
-                        search.trim()
-                          ? 'No matching assignments'
-                          : 'No assignments to display',
-                        search.trim()
-                          ? 'Try a different search term.'
-                          : 'Student transport assignments will appear here when the API is connected.',
-                        !search.trim()
-                          ? {
-                              label: 'Assign student',
-                              onClick: openAssignmentForm,
-                            }
-                          : undefined,
-                      )}
-                    </td>
-                  </tr>
+                  {listsLoading ? (
+                    <tr>
+                      <td
+                        colSpan={assignmentColumns.length}
+                        className="p-5 text-sm text-slate-500"
+                      >
+                        Loading assignments...
+                      </td>
+                    </tr>
+                  ) : listsError ? (
+                    <tr>
+                      <td
+                        colSpan={assignmentColumns.length}
+                        className="p-5 text-sm text-red-600"
+                      >
+                        {listsError}
+                      </td>
+                    </tr>
+                  ) : transportAssignments.filter((assignment) =>
+                      Object.values(assignment).some((value) =>
+                        String(value ?? '')
+                          .toLowerCase()
+                          .includes(search.toLowerCase()),
+                      ),
+                    ).length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={assignmentColumns.length}
+                        className="p-5 text-sm text-slate-500"
+                      >
+                        {search.trim()
+                          ? 'No matching assignments.'
+                          : 'No student assignments found.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    transportAssignments
+                      .filter((assignment) =>
+                        Object.values(assignment).some((value) =>
+                          String(value ?? '')
+                            .toLowerCase()
+                            .includes(search.toLowerCase()),
+                        ),
+                      )
+                      .map((assignment) => (
+                        <tr
+                          key={assignment.id}
+                          className="border-b border-slate-100"
+                        >
+                          {[
+                            `${assignment.student?.firstName ?? ''} ${assignment.student?.lastName ?? ''}`.trim() ||
+                              assignment.student?.admissionNumber ||
+                              assignment.studentId,
+                            assignment.route?.routeName ?? '—',
+                            '—',
+                            assignment.pickupStop?.stopName ?? '—',
+                            assignment.dropoffStop?.stopName ?? '—',
+                            assignment.startDate
+                              ? String(assignment.startDate).slice(0, 10)
+                              : '—',
+                            assignment.endDate
+                              ? String(assignment.endDate).slice(0, 10)
+                              : '—',
+                            assignment.status,
+                          ].map((value, index) => (
+                            <td
+                              key={index}
+                              className="px-5 py-4 text-sm text-slate-700"
+                            >
+                              {value ?? '—'}
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                  )}
                 </tbody>
               </table>
             </div>
           ) : (
-            renderEmptyState(
-              'overview',
-              'No overview to display',
-              'Transport records will appear here once the backend data source is connected.',
-            )
+            <div className="space-y-6">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="border border-slate-200 bg-white p-5">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Routes
+                  </h3>
+
+                  {transportRoutes.length === 0 ? (
+                    <p className="mt-3 text-sm text-slate-500">
+                      No routes found.
+                    </p>
+                  ) : (
+                    <div className="mt-3 divide-y divide-slate-100">
+                      {transportRoutes.map((route) => (
+                        <div key={route.id} className="py-3">
+                          <p className="text-sm font-medium text-slate-900">
+                            {route.routeName ??
+                              route.routeCode ??
+                              'Unnamed route'}
+                          </p>
+
+                          <p className="mt-1 text-sm text-slate-500">
+                            {route.routeCode ?? '—'} ·{' '}
+                            {route.startingPoint ?? '—'} to{' '}
+                            {route.destination ?? '—'}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="border border-slate-200 bg-white p-5">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Vehicles
+                  </h3>
+
+                  {transportVehicles.length === 0 ? (
+                    <p className="mt-3 text-sm text-slate-500">
+                      No vehicles found.
+                    </p>
+                  ) : (
+                    <div className="mt-3 divide-y divide-slate-100">
+                      {transportVehicles.map((vehicle) => (
+                        <div key={vehicle.id} className="py-3">
+                          <p className="text-sm font-medium text-slate-900">
+                            {vehicle.registrationNumber}
+                          </p>
+
+                          <p className="mt-1 text-sm text-slate-500">
+                            {vehicle.vehicleType} · Capacity:{' '}
+                            {vehicle.seatingCapacity ?? '—'} ·{' '}
+                            {vehicle.status ?? '—'}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="border border-slate-200 bg-white p-5">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Student transport assignments
+                </h3>
+
+                {transportAssignments.length === 0 ? (
+                  <p className="mt-3 text-sm text-slate-500">
+                    No student transport assignments found.
+                  </p>
+                ) : (
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full min-w-[600px] text-left">
+                      <thead className="bg-slate-50">
+                        <tr>
+                          {[
+                            'Student',
+                            'Route',
+                            'Pickup',
+                            'Drop-off',
+                            'Status',
+                          ].map((heading) => (
+                            <th
+                              key={heading}
+                              className="border-b border-slate-200 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500"
+                            >
+                              {heading}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {transportAssignments.map((assignment) => (
+                          <tr
+                            key={assignment.id}
+                            className="border-b border-slate-100"
+                          >
+                            {[
+                              assignment.student?.name ??
+                                assignment.student?.fullName ??
+                                assignment.studentId ??
+                                '—',
+                              assignment.route?.routeName ??
+                                assignment.route?.routeCode ??
+                                assignment.routeCode ??
+                                '—',
+                              assignment.pickupStop?.stopName ??
+                                assignment.pickupStop ??
+                                '—',
+                              assignment.dropoffStop?.stopName ??
+                                assignment.dropoffStop ??
+                                '—',
+                              assignment.status ?? '—',
+                            ].map((value, index) => (
+                              <td
+                                key={index}
+                                className="px-4 py-3 text-sm text-slate-700"
+                              >
+                                {String(value)}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </section>
 
         <p className="mt-4 text-xs text-slate-400">
-          Transport data is not connected yet. No records are being saved at this stage.
+          Transport lists load from the connected backend. Creating and editing
+          records is not connected yet.
         </p>
       </div>
     </main>

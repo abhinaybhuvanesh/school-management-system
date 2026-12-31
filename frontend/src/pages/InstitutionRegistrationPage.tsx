@@ -87,7 +87,7 @@ export default function InstitutionRegistrationPage() {
 
   return (
     <main className="min-h-screen bg-white lg:grid lg:grid-cols-[0.92fr_1.08fr]">
-      {/* Left blue panel: matches the Saanvika login page */}
+      {/* Left blue panel: matches the School Management System login page */}
       <section className="relative flex min-h-[380px] flex-col overflow-hidden bg-gradient-to-br from-[#1954A8] via-[#154A9B] to-[#10366F] px-7 py-7 text-white sm:px-10 sm:py-9 lg:min-h-screen lg:px-14 lg:py-10 xl:px-20">
         <div
           aria-hidden="true"
@@ -102,15 +102,15 @@ export default function InstitutionRegistrationPage() {
         <Link to="/" className="relative z-10 flex w-fit items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center bg-white">
             <img
-              src="/saanvika-logo.png"
-              alt="Saanvika logo"
+              src="/school-management-logo.svg"
+              alt="School Management System logo"
               className="h-9 w-9 object-contain"
             />
           </span>
           <span className="text-base font-semibold tracking-tight">
-            Saanvika{' '}
+            School Management System{' '}
             <span className="font-normal text-blue-200">
-              Software Solutions
+
             </span>
           </span>
         </Link>
@@ -121,11 +121,11 @@ export default function InstitutionRegistrationPage() {
           </p>
 
           <h1 className="mt-5 max-w-xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl lg:text-5xl xl:text-[52px]">
-            Bring your institution onto Saanvika.
+            Bring your institution onto School Management System.
           </h1>
 
           <p className="mt-6 max-w-lg text-sm leading-7 text-blue-100 sm:text-base">
-            Register your school or college to begin onboarding. Our team will
+            Register your school to begin onboarding. Our team will
             review your application before account setup proceeds.
           </p>
 
@@ -171,7 +171,7 @@ export default function InstitutionRegistrationPage() {
               strokeLinejoin="round"
             />
           </svg>
-          Saanvika Software Solutions
+          School Management System
         </div>
       </section>
 
@@ -235,7 +235,7 @@ export default function InstitutionRegistrationPage() {
                   id="institutionName"
                   name="institutionName"
                   className={inputClass}
-                  placeholder="e.g. ABC College of Engineering"
+                  placeholder="e.g. ABC Public School"
                   value={form.institutionName}
                   onChange={(e) =>
                     updateField('institutionName', e.target.value)
@@ -264,7 +264,7 @@ export default function InstitutionRegistrationPage() {
                 >
                   <option value="">Select institution type</option>
                   <option value="SCHOOL">School</option>
-                  <option value="COLLEGE">College</option>
+                  <option value="COLLEGE">School</option>
                   <option value="UNIVERSITY">University</option>
                   <option value="OTHER">Other</option>
                 </select>

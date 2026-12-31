@@ -1,27 +1,17 @@
 
-import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
+import { verifyToken } from "../utils/jwt.js";
+import { jwtPayloadSchema } from "../modules/auth/auth.schema.js";
+import { prisma } from "../config/prisma.js";
 
-export interface AuthenticatedRequest extends Request {
-  user?: {
-    userId: string;
-    role: string;
-    branchId: string | null;
-    organizationId: string | null;
-  };
-}
-
-export function authenticateToken(
-  req: AuthenticatedRequest,
+export async function authenticateToken(
+  req: Request,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   const authorization = req.headers.authorization;
-  const token = authorization?.startsWith("Bearer ")
-    ? authorization.slice(7)
-    : undefined;
 
-  if (!token) {
+  if (!authorization || !authorization.startsWith("Bearer ")) {
     res.status(401).json({
       success: false,
       message: "Authentication required"
@@ -29,43 +19,43 @@ export function authenticateToken(
     return;
   }
 
-  const secret = process.env.JWT_SECRET;
-
-  if (!secret) {
-    res.status(500).json({
-      success: false,
-      message: "Authentication service is not configured"
-    });
-    return;
-  }
+  const token = authorization.slice(7);
 
   try {
-    const payload = jwt.verify(token, secret, {
-      algorithms: ["HS256"]
-    });
+    const decoded = verifyToken(token);
+    const payload = jwtPayloadSchema.safeParse(decoded);
 
-    if (
-      typeof payload === "string" ||
-      typeof payload.userId !== "string" ||
-      typeof payload.role !== "string"
-    ) {
+    if (!payload.success) {
       res.status(401).json({
         success: false,
-        message: "Invalid authentication token"
+        message: "Invalid token payload"
       });
       return;
     }
 
-    const branchId =
-      typeof payload.branchId === "string" ? payload.branchId : null;
-    const organizationId =
-      typeof payload.organizationId === "string" ? payload.organizationId : null;
+    const user = await prisma.user.findUnique({
+      where: { id: payload.data.userId },
+      select: {
+        id: true,
+        role: true,
+        organizationId: true,
+        branchId: true
+      }
+    });
+
+    if (!user) {
+      res.status(401).json({
+        success: false,
+        message: "User not found"
+      });
+      return;
+    }
 
     req.user = {
-      userId: payload.userId,
-      role: payload.role,
-      branchId,
-      organizationId
+      userId: user.id,
+      role: user.role,
+      organizationId: user.organizationId,
+      branchId: user.branchId
     };
 
     next();

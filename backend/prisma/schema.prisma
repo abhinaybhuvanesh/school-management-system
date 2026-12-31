@@ -11,6 +11,9 @@ model User {
   email     String   @unique
   password  String
   role           String
+  studentProfile        Student?
+  guardianProfiles      Guardian[]
+  razorpayPaymentOrders RazorpayPaymentOrder[]
 
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
@@ -23,12 +26,13 @@ model User {
 }
 
 model Organization {
-  id        String   @id @default(uuid())
-  name      String
-  users     User[]
-  branches  Branch[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            String        @id @default(uuid())
+  name          String
+  users         User[]
+  branches      Branch[]
+  academicYears AcademicYear[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 }
 
 model PlatformSettings {
@@ -64,17 +68,24 @@ model Branch {
   updatedAt      DateTime @updatedAt
 }
 
-model AcademicYear {
-  id        String    @id @default(uuid())
-  name      String
-  startDate DateTime
-  endDate   DateTime
 
-  students  Student[]
-  fees      Fee[]
+model AcademicYear {
+  id             String   @id @default(uuid())
+  name           String
+  startDate      DateTime
+  endDate        DateTime
+  organizationId String?
+  isActive       Boolean  @default(true)
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  students     Student[]
+  fees         Fee[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
 }
 
 model Student {
@@ -88,6 +99,8 @@ model Student {
   className       String
   section         String
   status          String    @default("ACTIVE")
+  userId String? @unique
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   branchId       String
   academicYearId String
@@ -114,6 +127,10 @@ model Guardian {
   relationship String
   phone        String
   email        String?
+  userId String?
+  user   User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
 
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
@@ -145,6 +162,7 @@ model Fee {
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
   branch       Branch       @relation(fields: [branchId], references: [id])
   payments     Payment[]
+  razorpayPaymentOrders RazorpayPaymentOrder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -153,15 +171,20 @@ model Fee {
 }
 
 model Payment {
-  id          String   @id @default(uuid())
-  feeId       String
-  amount      Decimal
-  paymentDate DateTime
+  id              String   @id @default(uuid())
+  feeId           String
+  amount          Decimal
+  paymentDate     DateTime
+  method          String   @default("CASH")
+  referenceNumber String?
 
   fee Fee @relation(fields: [feeId], references: [id])
-
+  razorpayPaymentId String? @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([feeId])
+  @@index([paymentDate])
 }
 
 model InstitutionRegistration {
@@ -301,4 +324,32 @@ model StudentTransportAssignment {
   @@index([routeId, status])
   @@index([pickupStopId])
   @@index([dropoffStopId])
+}
+
+model RazorpayPaymentOrder {
+  id                  String   @id @default(uuid())
+  feeId               String
+  initiatedByUserId   String
+  razorpayOrderId     String   @unique
+  amount              Decimal
+  currency            String   @default("INR")
+  status              String   @default("CREATED")
+  razorpayPaymentId   String?  @unique
+  signatureVerifiedAt DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  fee             Fee  @relation(fields: [feeId], references: [id])
+  initiatedByUser User @relation(fields: [initiatedByUserId], references: [id])
+
+  @@index([feeId, status])
+  @@index([initiatedByUserId])
+}
+
+model RazorpayWebhookEvent {
+  id        String   @id @default(uuid())
+  eventId   String   @unique
+  eventType String
+  processedAt DateTime?
+  createdAt DateTime @default(now())
 }

@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { api } from '../lib/axios'
+import { getInstitutionRequests, saveInstitutionRequests } from '../lib/platformDemoStore'
 import Sidebar from '../components/layout/Sidebar'
 import Topbar from '../components/layout/Topbar'
 
@@ -81,142 +81,85 @@ export default function InstitutionRequestsPage() {
 
   const fetchRequests = useCallback(
     async (showRefreshState = false, requestedPage = page) => {
-      if (showRefreshState) {
-        setRefreshing(true)
-      } else {
-        setLoading(true)
-      }
+      if (showRefreshState) setRefreshing(true);
+      else setLoading(true);
 
-      setListError('')
-
+      setListError('');
       try {
-        const [listResponse, ...countResponses] = await Promise.all([
-          api.get('/institution-registrations', {
-            params: {
-              status: selectedStatus,
-              page: requestedPage,
-              limit: 10,
-            },
-          }),
-          ...(
-            ['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as StatusFilter[]
-          ).map((status) =>
-            api.get('/institution-registrations', {
-              params: { status, page: 1, limit: 1 },
-            }),
-          ),
-        ])
+        const all = getInstitutionRequests();
+        const matching = selectedStatus === 'ALL'
+          ? all
+          : all.filter(item => item.status === selectedStatus);
+        const offset = (requestedPage - 1) * 10;
 
-        const listData = listResponse.data?.data
-        const newPagination =
-          listResponse.data?.pagination ?? {
-            ...initialPagination,
-            page: requestedPage,
-          }
-
-        setRequests(Array.isArray(listData) ? listData : [])
-        setPagination(newPagination)
-
-        const newCounts = {} as Record<StatusFilter, number>
-        const statuses: StatusFilter[] = [
-          'PENDING',
-          'APPROVED',
-          'REJECTED',
-          'ALL',
-        ]
-
-        statuses.forEach((status, index) => {
-          newCounts[status] = Number(
-            countResponses[index]?.data?.pagination?.total ?? 0,
-          )
-        })
-
-        setStatusCounts(newCounts)
-        setLastRefreshed(new Date())
-      } catch (error: any) {
-        setListError(
-          error.response?.data?.message ||
-            error.message ||
-            'Unable to load institution requests. Please try again.',
-        )
+        setRequests(matching.slice(offset, offset + 10));
+        setPagination({
+          page: requestedPage,
+          limit: 10,
+          total: matching.length,
+          totalPages: Math.ceil(matching.length / 10),
+        });
+        setStatusCounts({
+          PENDING: all.filter(item => item.status === 'PENDING').length,
+          APPROVED: all.filter(item => item.status === 'APPROVED').length,
+          REJECTED: all.filter(item => item.status === 'REJECTED').length,
+          ALL: all.length,
+        });
+        setLastRefreshed(new Date());
+      } catch {
+        setListError('Unable to load local institution requests.');
       } finally {
-        setLoading(false)
-        setRefreshing(false)
+        setLoading(false);
+        setRefreshing(false);
       }
     },
     [page, selectedStatus],
-  )
+  );
 
   useEffect(() => {
     void fetchRequests(false, page)
   }, [fetchRequests, page])
 
   async function submitAction() {
-    if (!selectedRequest || !dialogAction || actionLoading) return
+    if (!selectedRequest || !dialogAction || actionLoading) return;
 
-    setActionError('')
-    const reason = rejectionReason.trim()
+    setActionError('');
+    const reason = rejectionReason.trim();
 
-    if (
-      dialogAction === 'REJECT' &&
-      (reason.length < 5 || reason.length > 1000)
-    ) {
-      setActionError(
-        'Rejection reason must be between 5 and 1000 characters.',
-      )
-      return
+    if (dialogAction === 'REJECT' && (reason.length < 5 || reason.length > 1000)) {
+      setActionError('Rejection reason must be between 5 and 1000 characters.');
+      return;
     }
 
-    setActionLoading(true)
-
+    setActionLoading(true);
     try {
-      if (dialogAction === 'APPROVE') {
-        const response = await api.patch(
-          `/institution-registrations/${selectedRequest.id}/approve`,
-        )
+      const all = getInstitutionRequests();
+      const updated = all.map(item => {
+        if (item.id !== selectedRequest.id) return item;
+        return {
+          ...item,
+          status: dialogAction === 'APPROVE' ? 'APPROVED' as const : 'REJECTED' as const,
+          reviewedAt: new Date().toISOString(),
+          rejectionReason: dialogAction === 'REJECT' ? reason : undefined,
+        };
+      });
 
-        const result = response.data?.data
-
-        if (result?.setupToken) {
-          setSetupTokenInfo({
-            token: result.setupToken,
-            expiresAt: result.setupTokenExpiresAt,
-            email: result.admin?.email || selectedRequest.email,
-          })
-        } else {
-          setSetupTokenInfo(null)
-        }
-
-        setSuccessMessage(
-          response.data?.message || 'Institution approved successfully.',
-        )
-      } else {
-        const response = await api.patch(
-          `/institution-registrations/${selectedRequest.id}/reject`,
-          { rejectionReason: reason },
-        )
-
-        setSetupTokenInfo(null)
-        setSuccessMessage(
-          response.data?.message ||
-            'Institution registration rejected successfully.',
-        )
-      }
-
-      setSelectedRequest(null)
-      setDialogAction(null)
-      setRejectionReason('')
-      setPage(1)
-
-      await fetchRequests(true, 1)
-    } catch (error: any) {
-      setActionError(
-        error.response?.data?.message ||
-          error.message ||
-          'The request could not be completed.',
-      )
+      saveInstitutionRequests(updated);
+      setSetupTokenInfo(null);
+      setSuccessMessage(
+        dialogAction === 'APPROVE'
+          ? 'Institution approved successfully.'
+          : 'Institution request rejected successfully.'
+      );
+      setSelectedRequest(null);
+      setDialogAction(null);
+      setRejectionReason('');
+      setPage(1);
+      await fetchRequests(true, 1);
+    } catch {
+      setActionError('Unable to save the decision locally.');
     } finally {
-      setActionLoading(false)
+      setActionLoading(false);
     }
   }
 
@@ -669,8 +612,7 @@ export default function InstitutionRequestsPage() {
               )}
 
               <p className="mt-4 text-xs leading-5 text-slate-500">
-                Application records and review decisions are retrieved from
-                the backend.
+                Application records and review decisions are saved in this browser.
               </p>
             </div>
           </main>
@@ -782,7 +724,7 @@ export default function InstitutionRequestsPage() {
 
                   <p className="mt-2 text-sm leading-6 text-slate-600">
                     {dialogAction === 'APPROVE'
-                      ? 'Confirm that the institution details have been reviewed. The backend will process the approval workflow.'
+                      ? 'Confirm that the institution details have been reviewed. The approval will be saved locally.'
                       : 'Provide a clear reason so the rejection can be recorded.'}
                   </p>
 
@@ -845,7 +787,7 @@ export default function InstitutionRequestsPage() {
 
                   <p className="mt-3 text-xs leading-5 text-slate-500">
                     Rejection reasons must contain 5–1000 characters.
-                    Decisions are submitted to the backend.
+                    Decisions are saved locally.
                   </p>
                 </div>
               )}

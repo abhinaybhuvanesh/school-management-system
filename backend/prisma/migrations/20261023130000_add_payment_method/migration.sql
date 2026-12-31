@@ -1,0 +1,2 @@
+ALTER TABLE "Payment" ADD COLUMN "method" TEXT NOT NULL DEFAULT 'CASH';
+ALTER TABLE "Payment" ADD COLUMN "referenceNumber" TEXT;

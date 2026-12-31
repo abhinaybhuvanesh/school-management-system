@@ -1,5 +1,17 @@
 import { Request, Response } from "express";
 import {
+  createRazorpayOrder,
+  getMyFees,
+  verifyRazorpayPayment,
+  RazorpayServiceError
+} from "./razorpay.service.js";
+
+import {
+  razorpayOrderSchema,
+  razorpayVerificationSchema
+} from "./fees.schema.js";
+
+import {
   createFeeService,
   getFeesService,
   getFeeByIdService,
@@ -32,6 +44,8 @@ import {
 import { Prisma } from "@prisma/client";
 
 function sendError(res: Response, error: unknown) {
+  console.error("Fees API error:", error);
+
   if (error instanceof FeeServiceError) {
     return res.status(error.statusCode).json({
       success: false,
@@ -417,6 +431,82 @@ export async function getPendingFeesReport(
       data: fees
     });
   } catch (error) {
+    return sendError(res, error);
+  }
+}
+
+export async function getMyFeesController(req: Request, res: Response) {
+  try {
+    const data = await getMyFees(req.user!);
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    if (error instanceof RazorpayServiceError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message
+      });
+    }
+
+    return sendError(res, error);
+  }
+}
+
+export async function createRazorpayPaymentOrder(req: Request, res: Response) {
+  const parsed = razorpayOrderSchema.safeParse(req.body);
+
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid payment order data",
+      errors: parsed.error.issues
+    });
+  }
+
+  try {
+    const data = await createRazorpayOrder(
+      parsed.data.feeId,
+      req.user!,
+      parsed.data.amount
+    );
+
+    return res.status(201).json({ success: true, data });
+  } catch (error) {
+    if (error instanceof RazorpayServiceError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message
+      });
+    }
+
+    return sendError(res, error);
+  }
+}
+
+export async function verifyRazorpayPaymentController(req: Request, res: Response) {
+  const parsed = razorpayVerificationSchema.safeParse(req.body);
+
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid payment verification data"
+    });
+  }
+
+  try {
+    const data = await verifyRazorpayPayment(parsed.data, req.user!);
+
+    return res.status(200).json({
+      success: true,
+      data: { verified: true, fee: data }
+    });
+  } catch (error) {
+    if (error instanceof RazorpayServiceError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message
+      });
+    }
+
     return sendError(res, error);
   }
 }

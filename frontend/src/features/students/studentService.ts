@@ -1,12 +1,9 @@
-
-import { api } from '../../lib/axios'
 import type { Student } from '../../types/student'
 import type { StudentFormData } from '../../components/students/AddStudentForm'
-
-interface StudentResponse {
-  success: boolean
-  data: Student
-}
+import {
+  readCollection, writeCollection, makeId,
+  DEMO_BRANCH_ID, DEMO_ACADEMIC_YEAR_ID, STUDENTS_KEY,
+} from '../../lib/localDemoStore'
 
 interface StudentsResponse {
   success: boolean
@@ -19,46 +16,88 @@ interface StudentsResponse {
   }
 }
 
-export async function createStudent(
-  student: StudentFormData,
-): Promise<Student> {
-  const response = await api.post<StudentResponse>(
-    '/students',
-    student,
-  )
+const seedStudents: Student[] = [
+  ['Aarav', 'Sharma', 'ADM-2026-001', '5', 'A', '9876543210'],
+  ['Ananya', 'Reddy', 'ADM-2026-002', '6', 'B', '9876543211'],
+  ['Vihaan', 'Kumar', 'ADM-2026-003', '4', 'A', '9876543212'],
+  ['Diya', 'Patel', 'ADM-2026-004', '7', 'A', '9876543213'],
+  ['Arjun', 'Rao', 'ADM-2026-005', '8', 'B', '9876543214'],
+  ['Ishita', 'Verma', 'ADM-2026-006', '3', 'A', '9876543215'],
+  ['Advait', 'Reddy', 'ADM-2026-007', '9', 'B', '9876543216'],
+  ['Saanvi', 'Nair', 'ADM-2026-008', '2', 'A', '9876543217'],
+  ['Reyansh', 'Gupta', 'ADM-2026-009', '10', 'A', '9876543218'],
+  ['Myra', 'Iyer', 'ADM-2026-010', '1', 'B', '9876543219'],
+  ['Kabir', 'Singh', 'ADM-2026-011', '5', 'B', '9876543220'],
+  ['Aadhya', 'Das', 'ADM-2026-012', '6', 'A', '9876543221'],
+].map(([firstName, lastName, admissionNumber, className, section, phone], index) => ({
+  id: `demo-student-${index + 1}`,
+  firstName,
+  lastName,
+  admissionNumber,
+  className,
+  section,
+  status: index === 10 ? 'INACTIVE' : 'ACTIVE',
+  branchId: DEMO_BRANCH_ID,
+  academicYearId: DEMO_ACADEMIC_YEAR_ID,
+  admissionDate: '2026-06-01',
+  gender: index % 2 === 0 ? 'Male' : 'Female',
+  guardians: [{
+    name: `${lastName} Parent`,
+    relationship: 'Parent',
+    phone,
+  }],
+}))
 
-  return response.data.data
+function allStudents(): Student[] {
+  return readCollection(STUDENTS_KEY, seedStudents)
 }
 
 export async function getStudents(): Promise<StudentsResponse> {
-  const response = await api.get<StudentsResponse>('/students')
+  const data = allStudents()
+  return {
+    success: true,
+    data,
+    pagination: {
+      page: 1,
+      limit: data.length,
+      total: data.length,
+      totalPages: 1,
+    },
+  }
+}
 
-  return response.data
+export async function createStudent(input: StudentFormData): Promise<Student> {
+  const students = allStudents()
+  const student = {
+    ...input,
+    id: makeId(),
+    admissionNumber: `ADM-${new Date().getFullYear()}-${String(students.length + 1).padStart(3, '0')}`,
+    branchId: DEMO_BRANCH_ID,
+    academicYearId: DEMO_ACADEMIC_YEAR_ID,
+  } as Student
+
+  students.unshift(student)
+  writeCollection(STUDENTS_KEY, students)
+  return student
 }
 
 export async function updateStudent(
   studentId: string,
-  student: Partial<StudentFormData>,
+  input: Partial<StudentFormData>,
 ): Promise<Student> {
-  const response = await api.put<StudentResponse>(
-    `/students/${studentId}`,
-    student,
-  )
+  const students = allStudents()
+  const index = students.findIndex(student => student.id === studentId)
+  if (index === -1) throw new Error('Student not found')
 
-  return response.data.data
-}
-export async function deactivateStudent(
-  studentId: string,
-): Promise<Student> {
-  const response = await api.delete<StudentResponse>(
-    `/students/${studentId}`,
-  )
-
-  return response.data.data
+  students[index] = { ...students[index], ...input }
+  writeCollection(STUDENTS_KEY, students)
+  return students[index]
 }
 
-export async function activateStudent(
-  studentId: string,
-): Promise<Student> {
+export async function deactivateStudent(studentId: string): Promise<Student> {
+  return updateStudent(studentId, { status: 'INACTIVE' })
+}
+
+export async function activateStudent(studentId: string): Promise<Student> {
   return updateStudent(studentId, { status: 'ACTIVE' })
 }

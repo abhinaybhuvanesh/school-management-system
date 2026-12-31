@@ -1,3 +1,4 @@
+
 import { isAxiosError } from 'axios'
 import { api } from '../../lib/axios'
 import type { LoginFormValues } from './schemas'
@@ -9,23 +10,25 @@ export const USE_MOCK =
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function mockLogin(values: LoginFormValues): Promise<LoginResponse> {
-  await wait(500)
+  await wait(400)
 
-  if (
-    values.email === 'admin@saanvika.com' &&
-    values.password === 'Admin@123'
-  ) {
+  const email = values.email.trim().toLowerCase()
+
+  if (email === 'demo@school.local' && values.password === 'SchoolDemo@2026') {
     return {
-      token: 'dev-token',
-      user: {
-        id: '1',
-        email: values.email,
-        role: 'SUPER_ADMIN',
-      },
+      token: 'local-admin-demo-session',
+      user: { id: 'local-admin', email, role: 'SUPER_ADMIN' },
     }
   }
 
-  throw new Error('Email or password is incorrect.')
+  if (email === 'school@school.local' && values.password === 'SchoolAdmin@2026') {
+    return {
+      token: 'local-school-demo-session',
+      user: { id: 'local-school-admin', email, role: 'BRANCH_ADMIN' },
+    }
+  }
+
+  throw new Error('Invalid demo email or password.')
 }
 
 export async function login(values: LoginFormValues): Promise<LoginResponse> {

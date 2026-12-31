@@ -1,3 +1,4 @@
+
 import argon2 from "argon2";
 import { generateToken } from "../../utils/jwt.js";
 import { prisma } from "../../config/prisma.js";
@@ -17,7 +18,7 @@ export async function login(email: string, password: string) {
     throw new Error("Invalid email or password");
   }
 
-  const token = generateToken(user.id, user.role, user.organizationId, user.branchId);
+  const token = generateToken(user.id, user.role);
 
   return {
     token,

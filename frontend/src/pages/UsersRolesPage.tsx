@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import Sidebar from '../components/layout/Sidebar'
 import Topbar from '../components/layout/Topbar'
-import { api } from '../lib/axios'
+import { getUsers } from '../lib/platformDemoData'
 
 type Role =
   | 'SUPER_ADMIN'
@@ -12,26 +12,11 @@ type Role =
   | 'STUDENT'
   | 'PARENT'
 
-interface Branch {
-  id: string
-  name: string
-  code: string
-}
 
-interface User {
-  id: string
-  email: string
-  role: Role
-  branchId: string | null
-  createdAt: string
-  updatedAt: string
-  branch: Branch | null
-}
 
-interface UsersResponse {
-  success: boolean
-  data: User[]
-}
+
+
+
 
 export default function UsersRolesPage() {
   const [search, setSearch] = useState('')
@@ -45,10 +30,7 @@ export default function UsersRolesPage() {
     isFetching,
   } = useQuery({
     queryKey: ['users'],
-    queryFn: async () => {
-      const response = await api.get<UsersResponse>('/users')
-      return response.data
-    },
+    queryFn: async () => ({ success: true, data: getUsers() }),
   })
 
   const users = data?.data ?? []
@@ -407,7 +389,7 @@ export default function UsersRolesPage() {
 
                               <td className="px-5 py-4 sm:px-6">
                                 <span className="inline-flex items-center border border-blue-100 bg-blue-50 px-2.5 py-1 text-sm font-medium text-[#1954A8]">
-                                  {formatRole(user.role)}
+                                  {formatRole(user.role as Role)}
                                 </span>
                               </td>
 
